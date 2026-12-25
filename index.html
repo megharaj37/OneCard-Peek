@@ -2,913 +2,852 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#111126">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1,user-scalable=no">
 <title>One Card Peek</title>
 
 <style>
-:root{
---bg:#111126;
---panel:#171a31;
---cyan:#55e9e7;
---muted:#91a4b9;
---yellow:#ffe329;
---pink:#ff496d;
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-*{box-sizing:border-box}
-
-html,body{
-margin:0;
-width:100%;
-height:100%;
-overflow:hidden;
-background:var(--bg);
-color:#f3f8ff;
-font-family:system-ui,Arial,sans-serif;
-touch-action:pan-y;
+body {
+  background: radial-gradient(circle,#20243e,#090d1b);
+  color: white;
+  font-family: Arial,sans-serif;
+  overflow: hidden;
+  user-select: none;
 }
 
-body{
-background:radial-gradient(ellipse at 50% 48%,#20203c,#15152d 48%,#0c1020);
+#app {
+  width: 100%;
+  height: 100dvh;
+  max-width: 600px;
+  margin: auto;
+  position: relative;
+  overflow: hidden;
 }
 
-#app{
-position:relative;
-width:100%;
-height:100%;
-max-width:600px;
-margin:auto;
-overflow:hidden;
+header {
+  height: 65px;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  background: #10172c;
+  font-size: 12px;
+  position: relative;
+  z-index: 5;
 }
 
-.topbar{
-position:absolute;
-z-index:5;
-top:0;
-left:0;
-right:0;
-min-height:66px;
-padding:10px 14px;
-display:flex;
-align-items:center;
-justify-content:space-between;
-background:linear-gradient(#101326ef,#101326a8);
+header span {
+  color: #55eeee;
 }
 
-.stats{
-display:flex;
-gap:12px;
-align-items:center;
-font-size:12px;
+#arena {
+  position: absolute;
+  inset: 65px 0 0;
 }
 
-.score-ring{
-width:33px;
-height:33px;
-border:2px solid var(--cyan);
-border-radius:50%;
-display:grid;
-place-items:center;
-color:var(--cyan);
+#ring {
+  position: absolute;
+  width: 76vw;
+  height: 76vw;
+  max-width: 390px;
+  max-height: 390px;
+  border: 1px solid #55eeee33;
+  border-radius: 50%;
+  top: 48%;
+  left: 50%;
+  transform: translate(-50%,-50%);
 }
 
-.statblock{line-height:1.55}
-.statblock b{color:var(--cyan)}
-
-.lives{display:flex;gap:5px}
-
-.life{
-width:12px;
-height:12px;
-border-radius:50%;
-background:var(--pink);
+#target {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%,-50%);
+  width: 85px;
+  height: 112px;
+  z-index: 3;
 }
 
-.life.lost{background:#394052}
-
-.timer{
-font-size:13px;
-color:#d6e8fa;
+.targetLabel {
+  text-align: center;
+  color: #55eeee;
+  font-size: 10px;
+  letter-spacing: 3px;
+  margin-top: 8px;
 }
 
-.arena{
-position:absolute;
-inset:66px 0 0;
+#cards {
+  position: absolute;
+  inset: 0;
 }
 
-.ring{
-position:absolute;
-width:min(78vw,390px);
-height:min(78vw,390px);
-max-height:48vh;
-max-width:48vh;
-left:50%;
-top:49%;
-transform:translate(-50%,-50%);
-border:1px solid #55e9e71b;
-border-radius:50%;
+.card {
+  position: absolute;
+  width: 65px;
+  height: 86px;
+  perspective: 900px;
+  transition:
+    left 1.2s cubic-bezier(.2,.7,.2,1),
+    top 1.2s cubic-bezier(.2,.7,.2,1);
+  cursor: pointer;
+  z-index: 2;
 }
 
-.target-wrap{
-position:absolute;
-left:50%;
-top:49%;
-transform:translate(-50%,-50%);
-width:clamp(76px,19vw,104px);
-height:clamp(98px,24.7vw,135px);
-z-index:2;
+.inner {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform .5s ease;
 }
 
-.target-label{
-position:absolute;
-top:calc(100% + 5px);
-left:0;
-right:0;
-text-align:center;
-font-size:9px;
-letter-spacing:2px;
-color:#6c879d;
+.inner.flipped {
+  transform: rotateY(180deg);
 }
 
-.cards{
-position:absolute;
-inset:0;
+.face,.back {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backface-visibility: hidden;
 }
 
-.card-wrap{
-position:absolute;
-width:clamp(54px,14vw,76px);
-height:clamp(70px,18.2vw,99px);
-perspective:800px;
-transition:left .65s cubic-bezier(.2,.8,.2,1),
-top .65s cubic-bezier(.2,.8,.2,1);
+.face {
+  background: linear-gradient(145deg,#ffffff,#c9d8e9);
+  color: #111;
+  font-size: 36px;
+  transform: rotateY(180deg);
+  border: 2px solid #55eeee;
 }
 
-.card-inner{
-width:100%;
-height:100%;
-position:relative;
-transform-style:preserve-3d;
-transition:transform .48s cubic-bezier(.2,.75,.2,1);
+.back {
+  background: linear-gradient(145deg,#283b59,#10192d);
+  border: 2px solid #718ba9;
 }
 
-.card-inner.flipped{
-transform:rotateY(180deg);
+.back::after {
+  content: "✦";
+  color: #55eeee;
+  font-size: 25px;
 }
 
-.card-face,.card-back{
-position:absolute;
-inset:0;
-border-radius:12px;
-backface-visibility:hidden;
-display:grid;
-place-items:center;
-border:1.5px solid var(--cyan);
-box-shadow:0 0 12px #55e9e72b;
+.correct .face {
+  box-shadow: 0 0 30px #55eeee;
 }
 
-.card-face{
-background:linear-gradient(145deg,#f7fbff,#cbd7e5);
-color:#18233a;
-transform:rotateY(180deg);
-font-size:clamp(28px,8vw,42px);
+.wrong {
+  animation: shake .35s;
 }
 
-.card-back{
-background:linear-gradient(145deg,#26334a,#18243b);
-border-color:#68839c;
+@keyframes shake {
+  25% {transform: translateX(-6px)}
+  50% {transform: translateX(6px)}
+  75% {transform: translateX(-6px)}
 }
 
-.card-back:before{
-content:"";
-position:absolute;
-inset:7px;
-border:1px solid #8ba8c355;
-border-radius:7px;
-background:repeating-linear-gradient(
-135deg,transparent 0 6px,#7d9bb01c 6px 8px
-);
+.hint .back {
+  box-shadow: 0 0 25px yellow;
+  border-color: yellow;
 }
 
-.card-back:after{
-content:"✦";
-position:relative;
-color:#8ba8c366;
-font-size:18px;
+button {
+  border: none;
+  cursor: pointer;
+  font-weight: bold;
 }
 
-.card-wrap.correct .card-face{
-box-shadow:0 0 24px #55e9e7aa;
+#hint {
+  position: absolute;
+  right: 20px;
+  bottom: 25px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #ffe52e;
+  font-size: 23px;
+  z-index: 5;
 }
 
-.card-wrap.wrong{
-animation:shake .35s;
+.screen {
+  position: absolute;
+  inset: 0;
+  background: #080d1bee;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  padding: 20px;
 }
 
-.card-wrap.hint .card-back{
-box-shadow:0 0 22px #ffe329;
-border-color:var(--yellow);
+.panel {
+  width: 100%;
+  max-width: 370px;
+  padding: 25px;
+  background: linear-gradient(145deg,#202b49,#10182c);
+  border: 1px solid #55eeee88;
+  border-radius: 20px;
+  text-align: center;
+  max-height: 85vh;
+  overflow-y: auto;
 }
 
-@keyframes shake{
-0%,100%{translate:0}
-25%{translate:-6px}
-75%{translate:6px}
+.logo {
+  font-size: 30px;
+  font-weight: 900;
+  color: #55eeee;
+  margin-bottom: 12px;
 }
 
-#hint{
-position:absolute;
-right:22px;
-bottom:22px;
-width:48px;
-height:48px;
-border:0;
-border-radius:50%;
-background:var(--yellow);
-color:#29252a;
-font-size:24px;
-font-weight:800;
-z-index:6;
+.subtitle {
+  color: #a6b9d1;
+  margin-bottom: 22px;
+  font-size: 13px;
 }
 
-#hint:disabled{opacity:.45}
-
-.overlay{
-position:absolute;
-inset:0;
-z-index:10;
-background:#090d1bd9;
-display:flex;
-align-items:center;
-justify-content:center;
-padding:22px;
-backdrop-filter:blur(5px);
+.btn {
+  width: 100%;
+  padding: 14px;
+  margin: 7px 0;
+  border-radius: 11px;
+  color: white;
+  background: #263a59;
+  border: 1px solid #55eeee77;
+  font-size: 14px;
 }
 
-.panel{
-width:min(100%,390px);
-max-height:88%;
-overflow:auto;
-text-align:center;
-padding:24px 20px;
-border:1px solid #55e9e77a;
-border-radius:19px;
-background:linear-gradient(145deg,#1b2340,#11172c);
+.btn.primary {
+  background: linear-gradient(90deg,#55eeee,#55d9d2);
+  color: #071c29;
 }
 
-.logo{
-font-size:29px;
-font-weight:800;
-color:var(--cyan);
+.theme {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  text-align: left;
 }
 
-.subtitle{
-font-size:12px;
-color:#aab9cc;
-margin:8px 0 20px;
+.themeIcon {
+  font-size: 25px;
 }
 
-.btn{
-display:block;
-width:100%;
-padding:13px 16px;
-margin:9px 0;
-border:1px solid #55e9e777;
-border-radius:11px;
-background:#1c3449;
-color:white;
-font-size:14px;
-font-weight:700;
+.hidden {
+  display: none !important;
 }
 
-.btn.primary{
-background:linear-gradient(90deg,#4fe1df,#62f0df);
-color:#102331;
-border:0;
+#popupTitle {
+  color: #ffe52e;
+  font-size: 24px;
+  margin-bottom: 15px;
 }
 
-.choice{
-display:flex;
-align-items:center;
-text-align:left;
-gap:12px;
-padding:12px;
-margin:9px 0;
-border:1px solid #55e9e766;
-border-radius:12px;
-background:#17243a;
-color:white;
-width:100%;
+#popupText {
+  white-space: pre-line;
+  line-height: 1.7;
+  margin-bottom: 15px;
 }
 
-.choice .icon{
-font-size:25px;
-width:38px;
-}
+@media(max-width:380px) {
+  .card {
+    width: 55px;
+    height: 73px;
+  }
 
-.choice strong{
-display:block;
-font-size:14px;
-}
-
-.choice small{
-color:#9eafc2;
-}
-
-.panel h2{
-color:var(--cyan);
-}
-
-.hidden{display:none!important}
-
-.popup-title{
-font-size:21px;
-font-weight:800;
-color:var(--yellow);
-}
-
-.popup-copy{
-white-space:pre-line;
-}
-
-@media(min-width:500px){
-.card-wrap{width:72px;height:94px}
-.target-wrap{width:96px;height:125px}
+  #target {
+    width: 72px;
+    height: 95px;
+  }
 }
 </style>
 </head>
 
 <body>
+
 <div id="app">
 
-<header class="topbar">
-<div class="stats">
-<div class="score-ring">◉</div>
-<div class="statblock">
-<div id="score">Score: 0</div>
-<div id="streak">Streak: 0 (x1.0)</div>
-</div>
-<div class="statblock">
-<div id="tier">Tier 1</div>
-<div id="chances">3 Chances</div>
-</div>
-</div>
-
-<div class="lives" id="lives"></div>
-<div class="timer" id="timer">∞</div>
+<header>
+  <div>Score<br><span id="score">0</span></div>
+  <div>Streak<br><span id="streak">0</span></div>
+  <div>Tier<br><span id="tier">1</span></div>
+  <div>Chances<br><span id="chances">3</span></div>
+  <div>Lives<br><span id="lives">❤️❤️❤️</span></div>
+  <div id="timer">∞</div>
 </header>
 
-<main class="arena">
-<div class="ring"></div>
+<div id="arena">
 
-<div id="target" class="target-wrap">
-<div class="card-inner flipped" id="targetInner">
-<div class="card-face">
-<span id="targetEmoji">🐱</span>
-</div>
-<div class="card-back"></div>
-</div>
-<div class="target-label">TARGET</div>
+<div id="ring"></div>
+
+<div id="target">
+  <div class="inner flipped" id="targetInner">
+    <div class="face" id="targetFace">🐱</div>
+    <div class="back"></div>
+  </div>
+  <div class="targetLabel">TARGET</div>
 </div>
 
-<div class="cards" id="cards"></div>
+<div id="cards"></div>
 
 <button id="hint">?</button>
-</main>
 
-<div class="overlay" id="startScreen">
-<div class="panel">
-<div class="logo">One Card Peek</div>
-<div class="subtitle">
-Find the matching card. Fast recognition wins!
-</div>
-<button class="btn primary" id="play">Play</button>
-<p>Tap a hidden card to flip it.</p>
-</div>
 </div>
 
-<div class="overlay hidden" id="modeScreen">
-<div class="panel">
-<h2>Choose Your Mode</h2>
-<button class="btn" data-mode="classic">Classic</button>
-<button class="btn" data-mode="peek">Quick Peek</button>
-<button class="btn" data-mode="peekShuffle">
-Peek &amp; Shuffle
-</button>
-</div>
+<!-- HOME SCREEN -->
+
+<div class="screen" id="homeScreen">
+  <div class="panel">
+    <div class="logo">ONE CARD PEEK</div>
+    <div class="subtitle">
+      Remember the cards. Find the matching one!
+    </div>
+    <button class="btn primary" id="playBtn">PLAY GAME</button>
+  </div>
 </div>
 
-<div class="overlay hidden" id="themeScreen">
-<div class="panel">
-<h2>Choose Your Cards</h2>
-<div id="themeChoices"></div>
-</div>
+<!-- MODE SCREEN -->
+
+<div class="screen hidden" id="modeScreen">
+  <div class="panel">
+    <div class="logo">SELECT MODE</div>
+    <button class="btn" data-mode="classic">CLASSIC MODE</button>
+    <button class="btn" data-mode="peek">QUICK PEEK</button>
+    <button class="btn" data-mode="shuffle">PEEK & SHUFFLE</button>
+  </div>
 </div>
 
-<div class="overlay hidden" id="popup">
-<div class="panel">
-<div class="popup-title" id="popupTitle"></div>
-<p class="popup-copy" id="popupText"></p>
-<button class="btn primary" id="popupButton">Continue</button>
+<!-- THEME SCREEN -->
+
+<div class="screen hidden" id="themeScreen">
+  <div class="panel">
+    <div class="logo">SELECT THEME</div>
+    <div id="themeList"></div>
+  </div>
 </div>
+
+<!-- POPUP -->
+
+<div class="screen hidden" id="popup">
+  <div class="panel">
+    <div id="popupTitle"></div>
+    <div id="popupText"></div>
+    <button class="btn primary" id="popupBtn">CONTINUE</button>
+  </div>
 </div>
 
 </div>
 
 <script>
-(()=>{
-const $=id=>document.getElementById(id);
 
-const THEMES={
-animals:{name:'Cute Animals',icon:'🐱',items:['🐱','🐶','🐼','🦊','🐸','🐵','🐰','🦁','🐨','🐯']},
-space:{name:'Space Voyage',icon:'🌌',items:['🌙','🪐','🚀','🌎','⭐','☄️','👽','🌟','🛰️','🌞']},
-food:{name:'Tasty Food',icon:'🍓',items:['🍓','🍕','🍔','🍩','🍉','🍟','🍦','🍪','🍇','🥑']},
-ocean:{name:'Ocean Life',icon:'🐬',items:['🐬','🐳','🦀','🐙','🐠','🦈','🐢','🪼','🦭','🐚']},
-vehicles:{name:'Vehicles',icon:'🚗',items:['🚗','🚕','🚌','🚑','🚀','✈️','🚲','🚜','🚁','🚂']},
-nature:{name:'Nature',icon:'🌿',items:['🌻','🌳','🍀','🌵','🌈','🌺','🍁','🌴','🌼','🌲']},
-sports:{name:'Sports',icon:'⚽',items:['⚽','🏀','🏈','🎾','🏐','🏓','🥊','🏆','⚾','🏸']},
-fantasy:{name:'Fantasy',icon:'🐉',items:['🐉','🦄','🧙','🧚','🧜','🧞','🪄','🏰','🐲','✨']}
+const $ = id => document.getElementById(id);
+
+const themes = {
+  animals: {
+    name:"Cute Animals",
+    icon:"🐱",
+    cards:["🐱","🐶","🐼","🦊","🐸","🐵","🐰","🦁","🐨","🐯"]
+  },
+  space: {
+    name:"Space Voyage",
+    icon:"🚀",
+    cards:["🌙","🪐","🚀","🌎","⭐","☄️","👽","🌟","🛰️","🌞"]
+  },
+  food: {
+    name:"Tasty Food",
+    icon:"🍕",
+    cards:["🍓","🍕","🍔","🍩","🍉","🍟","🍦","🍪","🍇","🥑"]
+  },
+  ocean: {
+    name:"Ocean Life",
+    icon:"🐬",
+    cards:["🐬","🐳","🦀","🐙","🐠","🦈","🐢","🪼","🦭","🐚"]
+  },
+  vehicles: {
+    name:"Vehicles",
+    icon:"🚗",
+    cards:["🚗","🚕","🚌","🚑","🚀","✈️","🚲","🚜","🚁","🚂"]
+  },
+  nature: {
+    name:"Nature",
+    icon:"🌿",
+    cards:["🌻","🌳","🍀","🌵","🌈","🌺","🍁","🌴","🌼","🌲"]
+  },
+  sports: {
+    name:"Sports",
+    icon:"⚽",
+    cards:["⚽","🏀","🏈","🎾","🏐","🏓","🥊","🏆","⚾","🏸"]
+  },
+  fantasy: {
+    name:"Fantasy",
+    icon:"🐉",
+    cards:["🐉","🦄","🧙","🧚","🧜","🧞","🪄","🏰","🐲","✨"]
+  }
 };
 
-const cfg={
-maxLives:3,
-chancesPerRound:3,
-roundsPerTier:3,
-hintsPerRun:3,
-peekDurationQuick:1.5,
-peekDurationShuffle:2.2,
-shuffleDuration:2.8,
-gameDuration:120,
-streakMultiplier:.1,
-baseMatchScore:100,
-themePoolBaseSize:4,
-themePoolPerTier:2
+const config = {
+  maxLives:3,
+  maxChances:3,
+  roundsPerTier:3,
+  hints:3,
+  peekDuration:2200,
+  shuffleDuration:4000,
+  gameDuration:120,
+  baseScore:100
 };
 
-const state={
-mode:'classic',
-theme:'animals',
-score:0,
-streak:0,
-best:0,
-lives:3,
-tier:1,
-wins:0,
-chances:3,
-hints:3,
-timer:120,
-round:[],
-target:'',
-match:-1,
-active:false,
-phase:false,
-tried:new Set(),
-timerId:null
+const game = {
+  mode:"classic",
+  theme:"animals",
+  cards:[],
+  elements:[],
+  target:"",
+  match:-1,
+  score:0,
+  streak:0,
+  bestStreak:0,
+  tier:1,
+  lives:3,
+  chances:3,
+  hints:3,
+  wins:0,
+  active:false,
+  timer:120,
+  timerID:null,
+  roundID:0
 };
 
-let audioCtx=null;
+let audio = null;
 
-function sound(freq=500,dur=.08,type='sine'){
-try{
-audioCtx??=new(window.AudioContext||window.webkitAudioContext)();
-if(audioCtx.state==='suspended')audioCtx.resume();
+function sound(frequency=500,duration=.12) {
+  try {
+    audio ||= new AudioContext();
+    if(audio.state==="suspended") audio.resume();
 
-const o=audioCtx.createOscillator();
-const g=audioCtx.createGain();
+    const osc=audio.createOscillator();
+    const gain=audio.createGain();
 
-o.type=type;
-o.frequency.value=freq;
-g.gain.setValueAtTime(.08,audioCtx.currentTime);
-g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);
+    osc.frequency.value=frequency;
+    gain.gain.setValueAtTime(.1,audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);
 
-o.connect(g);
-g.connect(audioCtx.destination);
-o.start();
-o.stop(audioCtx.currentTime+dur);
-}catch(e){}
+    osc.connect(gain);
+    gain.connect(audio.destination);
+
+    osc.start();
+    osc.stop(audio.currentTime+duration);
+  } catch(e){}
 }
 
-function show(id){
-['startScreen','modeScreen','themeScreen','popup']
-.forEach(x=>$(x).classList.toggle('hidden',x!==id));
+function showScreen(id) {
+  ["homeScreen","modeScreen","themeScreen","popup"].forEach(s=>{
+    $(s).classList.toggle("hidden",s!==id);
+  });
 }
 
-function makeThemeList(){
-const box=$('themeChoices');
-box.innerHTML='';
-
-Object.entries(THEMES).forEach(([key,t])=>{
-const b=document.createElement('button');
-b.className='choice';
-
-b.innerHTML=`
-<span class="icon">${t.icon}</span>
-<span><strong>${t.name}</strong></span>
-`;
-
-b.onclick=()=>{
-state.theme=key;
-show(null);
-startGame();
+$("playBtn").onclick=()=>{
+  sound();
+  showScreen("modeScreen");
 };
 
-box.appendChild(b);
-});
-}
-
-function updateUI(){
-$('score').textContent='Score: '+state.score;
-
-$('streak').textContent=
-`Streak: ${state.streak} (x${(1+state.streak*cfg.streakMultiplier).toFixed(1)})`;
-
-$('tier').textContent='Tier '+state.tier;
-
-$('chances').textContent=
-`${state.chances} Chances`;
-
-$('lives').innerHTML=
-Array.from({length:cfg.maxLives},(_,i)=>
-`<span class="life ${i>=state.lives?'lost':''}"></span>`
-).join('');
-
-$('timer').textContent=
-state.timer===Infinity?'∞':Math.ceil(state.timer)+'s';
-
-$('hint').disabled=state.hints<=0||!state.active;
-$('hint').textContent=state.hints>0?'?':'×';
-}
-
-function layout(){
-const app=$('app').getBoundingClientRect();
-const cx=app.width/2;
-const cy=app.height*.49;
-const r=Math.min(app.width,app.height)*.285;
-
-return Array.from({length:8},(_,i)=>{
-const a=i*Math.PI/4-Math.PI/2;
-return{
-x:cx+Math.cos(a)*r-34,
-y:cy+Math.sin(a)*r-44
-};
-});
-}
-
-function createRound(){
-state.active=false;
-state.phase=false;
-state.tried.clear();
-state.chances=cfg.chancesPerRound;
-
-const pool=THEMES[state.theme].items.slice(
-0,
-Math.min(10,cfg.themePoolBaseSize+(state.tier-1)*cfg.themePoolPerTier)
-);
-
-state.target=pool[Math.floor(Math.random()*pool.length)];
-
-state.round=Array.from({length:8},()=>
-pool[Math.floor(Math.random()*pool.length)]
-);
-
-state.match=Math.floor(Math.random()*8);
-state.round[state.match]=state.target;
-
-renderCards();
-
-if(state.mode==='classic'){
-flipAll(true);
-state.active=true;
-}else if(state.mode==='peek'){
-peek(false);
-}else{
-peek(true);
-}
-
-updateUI();
-}
-
-function renderCards(){
-const box=$('cards');
-box.innerHTML='';
-
-const pos=layout();
-
-state.round.forEach((emoji,i)=>{
-const w=document.createElement('div');
-
-w.className='card-wrap';
-w.dataset.i=i;
-w.style.left=pos[i].x+'px';
-w.style.top=pos[i].y+'px';
-
-w.innerHTML=`
-<div class="card-inner" id="card${i}">
-<div class="card-face">
-<span class="emoji">${emoji}</span>
-</div>
-<div class="card-back"></div>
-</div>
-`;
-
-w.addEventListener('click',()=>pick(i));
-box.appendChild(w);
+document.querySelectorAll("[data-mode]").forEach(btn=>{
+  btn.onclick=()=>{
+    game.mode=btn.dataset.mode;
+    createThemes();
+    showScreen("themeScreen");
+  };
 });
 
-$('targetEmoji').textContent=state.target;
-$('targetInner').classList.add('flipped');
+function createThemes() {
+  const box=$("themeList");
+  box.innerHTML="";
+
+  Object.keys(themes).forEach(key=>{
+    const t=themes[key];
+    const btn=document.createElement("button");
+
+    btn.className="btn theme";
+    btn.innerHTML=`
+      <span class="themeIcon">${t.icon}</span>
+      <span>${t.name}</span>
+    `;
+
+    btn.onclick=()=>{
+      game.theme=key;
+      startGame();
+    };
+
+    box.appendChild(btn);
+  });
 }
 
-function flipAll(on){
-for(let i=0;i<8;i++){
-$('card'+i)?.classList.toggle('flipped',on);
-}
-}
+function updateUI() {
+  $("score").textContent=game.score;
+  $("streak").textContent=game.streak;
+  $("tier").textContent=game.tier;
+  $("chances").textContent=game.chances;
+  $("lives").textContent="❤️".repeat(game.lives)+"🖤".repeat(config.maxLives-game.lives);
+  $("timer").textContent=game.timer===Infinity?"∞":game.timer+"s";
 
-function peek(shuffle){
-state.phase=true;
-state.active=false;
-
-flipAll(true);
-
-if(!shuffle){
-$('targetInner').classList.remove('flipped');
+  $("hint").disabled=game.hints<=0||!game.active;
 }
 
-const delay=(shuffle?
-cfg.peekDurationShuffle:
-cfg.peekDurationQuick)*1000;
+function positions() {
+  const w=$("arena").clientWidth;
+  const h=$("arena").clientHeight;
 
-setTimeout(async()=>{
-if(!state.round.length)return;
+  const cx=w/2;
+  const cy=h*.48;
+  const radius=Math.min(w,h)*.34;
 
-if(shuffle){
-await shuffleCards();
+  return Array.from({length:8},(_,i)=>{
+    const angle=i*Math.PI/4-Math.PI/2;
+
+    return {
+      x:cx+Math.cos(angle)*radius-32,
+      y:cy+Math.sin(angle)*radius-43
+    };
+  });
 }
 
-flipAll(false);
-$('targetInner').classList.add('flipped');
+function startGame() {
+  clearInterval(game.timerID);
 
-state.phase=false;
-state.active=true;
-updateUI();
+  game.score=0;
+  game.streak=0;
+  game.bestStreak=0;
+  game.tier=1;
+  game.lives=config.maxLives;
+  game.chances=config.maxChances;
+  game.hints=config.hints;
+  game.wins=0;
+  game.timer=config.gameDuration;
+  game.roundID++;
 
-},delay);
+  showScreen(null);
+  updateUI();
+  startTimer();
+  newRound();
 }
 
-function shuffleCards(){
-return new Promise(resolve=>{
+function startTimer() {
+  game.timerID=setInterval(()=>{
+    if(!game.active) return;
 
-const box=$('cards');
-const els=[...box.children];
-const positions=layout();
+    game.timer--;
+    updateUI();
 
-let order=[...Array(8).keys()];
-
-for(let i=order.length-1;i>0;i--){
-const j=Math.floor(Math.random()*(i+1));
-[order[i],order[j]]=[order[j],order[i]];
+    if(game.timer<=0) {
+      clearInterval(game.timerID);
+      gameOver();
+    }
+  },1000);
 }
 
-const newRound=order.map(i=>state.round[i]);
+function newRound() {
+  game.roundID++;
+  const currentRound=game.roundID;
 
-const duration=cfg.shuffleDuration*1000;
+  game.active=false;
+  game.chances=config.maxChances;
 
-els.forEach((el,i)=>{
-el.style.transition=
-`left ${duration}ms cubic-bezier(.2,.7,.2,1),
-top ${duration}ms cubic-bezier(.2,.7,.2,1)`;
+  const pool=themes[game.theme].cards.slice(
+    0,
+    Math.min(10,4+(game.tier-1)*2)
+  );
 
-el.style.left=positions[order.indexOf(i)].x+'px';
-el.style.top=positions[order.indexOf(i)].y+'px';
-});
+  game.target=pool[Math.floor(Math.random()*pool.length)];
 
-state.round=newRound;
-state.match=state.round.indexOf(state.target);
+  game.cards=Array.from({length:8},()=>({
+    emoji:pool[Math.floor(Math.random()*pool.length)]
+  }));
 
-setTimeout(()=>{
-els.forEach((el,i)=>{
-el.style.transition='';
-el.style.left=positions[i].x+'px';
-el.style.top=positions[i].y+'px';
+  game.match=Math.floor(Math.random()*8);
+  game.cards[game.match].emoji=game.target;
 
-el.querySelector('.card-face .emoji').textContent=
-state.round[i];
-});
+  renderCards();
 
-[...box.children].forEach((el,i)=>{
-el.dataset.i=i;
-el.onclick=null;
-el.replaceWith(el.cloneNode(true));
-});
+  if(game.mode==="classic") {
+    game.active=true;
+  } else if(game.mode==="peek") {
+    peekCards(false,currentRound);
+  } else {
+    peekCards(true,currentRound);
+  }
 
-[...box.children].forEach((el,i)=>{
-el.dataset.i=i;
-el.addEventListener('click',()=>pick(i));
-});
-
-resolve();
-
-},duration+60);
-
-});
+  updateUI();
 }
 
-function pick(i){
-if(!state.active||state.phase||state.tried.has(i))return;
+function renderCards() {
+  const box=$("cards");
+  box.innerHTML="";
+  game.elements=[];
 
-state.tried.add(i);
+  const pos=positions();
 
-const inner=$('card'+i);
-const wrap=inner?.parentElement;
+  game.cards.forEach((card,i)=>{
+    const el=document.createElement("div");
 
-if(!inner)return;
+    el.className="card";
+    el.style.left=pos[i].x+"px";
+    el.style.top=pos[i].y+"px";
 
-inner.classList.add('flipped');
-sound(570,.07);
+    el.innerHTML=`
+      <div class="inner" id="inner${i}">
+        <div class="face">${card.emoji}</div>
+        <div class="back"></div>
+      </div>
+    `;
 
-if(i===state.match){
+    el.addEventListener("click",()=>{
+      chooseCard(Number(el.dataset.index));
+    });
 
-state.active=false;
-wrap.classList.add('correct');
+    el.dataset.index=i;
+    box.appendChild(el);
+    game.elements.push(el);
+  });
 
-sound(780,.24);
-
-const pts=Math.floor(
-cfg.baseMatchScore*
-(1+state.streak*cfg.streakMultiplier)*
-(1+(state.tier-1)*.2)
-);
-
-state.score+=pts;
-state.streak++;
-state.best=Math.max(state.best,state.streak);
-state.wins++;
-
-updateUI();
-
-setTimeout(()=>{
-if(state.wins>=cfg.roundsPerTier){
-
-state.tier++;
-state.wins=0;
-state.lives=Math.min(cfg.maxLives,state.lives+1);
-
-popup(
-`Tier ${state.tier-1} Passed!`,
-`Great job! You've advanced to Tier ${state.tier}.`,
-()=>createRound()
-);
-
-}else{
-createRound();
-}
-},950);
-
-}else{
-
-state.chances--;
-wrap.classList.add('wrong');
-
-sound(180,.2,'sawtooth');
-updateUI();
-
-setTimeout(()=>{
-inner.classList.remove('flipped');
-wrap.classList.remove('wrong');
-},650);
-
-if(state.chances<=0){
-
-state.active=false;
-
-setTimeout(()=>{
-state.lives--;
-state.streak=0;
-updateUI();
-
-if(state.lives<=0){
-gameOver();
-}else{
-createRound();
-}
-},850);
-}
-}
+  $("targetFace").textContent=game.target;
 }
 
-function popup(title,copy,action){
-$('popupTitle').textContent=title;
-$('popupText').textContent=copy;
-
-$('popupButton').onclick=()=>{
-show(null);
-action();
-};
-
-show('popup');
+function revealAll() {
+  game.elements.forEach(el=>{
+    el.querySelector(".inner").classList.add("flipped");
+  });
 }
 
-function gameOver(){
-state.active=false;
-
-popup(
-'Game Over',
-`Final Score: ${state.score}
-Best Streak: ${state.best}
-Tier Reached: ${state.tier}`,
-()=>startGame()
-);
-
-$('popupButton').textContent='Play Again';
+function hideAll() {
+  game.elements.forEach(el=>{
+    el.querySelector(".inner").classList.remove("flipped");
+  });
 }
 
-function startGame(){
-clearInterval(state.timerId);
+function peekCards(shuffle,roundID) {
+  game.active=false;
 
-state.score=0;
-state.streak=0;
-state.best=0;
-state.lives=cfg.maxLives;
-state.tier=1;
-state.wins=0;
-state.hints=cfg.hintsPerRun;
-state.timer=cfg.gameDuration;
+  revealAll();
 
-updateUI();
-show(null);
-createRound();
+  $("targetInner").classList.add("flipped");
 
-state.timerId=setInterval(()=>{
-if(state.timer!==Infinity&&state.active){
+  setTimeout(async()=>{
+    if(game.roundID!==roundID) return;
 
-state.timer--;
-updateUI();
+    if(shuffle) {
+      await shuffleCards(roundID);
+    }
 
-if(state.timer<=0){
-clearInterval(state.timerId);
-gameOver();
-}
-}
-},1000);
+    if(game.roundID!==roundID) return;
+
+    hideAll();
+
+    game.active=true;
+    updateUI();
+
+  },config.peekDuration);
 }
 
-$('play').onclick=()=>{
-sound();
-show('modeScreen');
-};
+function shuffleCards(roundID) {
+  return new Promise(resolve=>{
+    const pos=positions();
+    const oldCards=game.cards.slice();
+    const oldElements=game.elements.slice();
 
-$('modeScreen').querySelectorAll('[data-mode]').forEach(b=>{
-b.onclick=()=>{
-state.mode=b.dataset.mode;
-makeThemeList();
-show('themeScreen');
-};
-});
+    const order=Array.from({length:8},(_,i)=>i);
 
-$('hint').onclick=()=>{
-if(state.hints<=0||!state.active)return;
+    for(let i=order.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1));
+      [order[i],order[j]]=[order[j],order[i]];
+    }
 
-state.hints--;
+    const newCards=order.map(i=>oldCards[i]);
+    const newElements=order.map(i=>oldElements[i]);
 
-const w=document.querySelector(
-`[data-i="${state.match}"]`
-);
+    newElements.forEach((el,i)=>{
+      el.style.transition=
+        `left ${config.shuffleDuration}ms cubic-bezier(.2,.7,.2,1),
+         top ${config.shuffleDuration}ms cubic-bezier(.2,.7,.2,1)`;
 
-w?.classList.add('hint');
+      el.style.left=pos[i].x+"px";
+      el.style.top=pos[i].y+"px";
+    });
 
-setTimeout(()=>{
-w?.classList.remove('hint');
-},1300);
+    sound(350,.2);
 
-updateUI();
-sound(850,.12);
+    setTimeout(()=>{
+      if(game.roundID!==roundID) {
+        resolve();
+        return;
+      }
+
+      game.cards=newCards;
+      game.elements=newElements;
+      game.match=game.cards.findIndex(c=>c.emoji===game.target);
+
+      game.elements.forEach((el,i)=>{
+        el.dataset.index=i;
+        el.querySelector(".face").textContent=game.cards[i].emoji;
+        el.style.transition="";
+        el.style.left=pos[i].x+"px";
+        el.style.top=pos[i].y+"px";
+      });
+
+      sound(650,.2);
+      resolve();
+
+    },config.shuffleDuration+100);
+  });
+}
+
+function chooseCard(i) {
+  if(!game.active) return;
+  if(!game.cards[i]) return;
+
+  const el=game.elements[i];
+  if(el.classList.contains("selected")) return;
+
+  el.classList.add("selected");
+  el.querySelector(".inner").classList.add("flipped");
+
+  sound(550,.08);
+
+  if(i===game.match) {
+    correctCard(el);
+  } else {
+    wrongCard(el);
+  }
+}
+
+function correctCard(el) {
+  game.active=false;
+  el.classList.add("correct");
+
+  sound(800,.3);
+
+  const multiplier=1+game.streak*.1;
+  const tierBonus=1+(game.tier-1)*.2;
+
+  game.score+=Math.floor(config.baseScore*multiplier*tierBonus);
+
+  game.streak++;
+  game.bestStreak=Math.max(game.bestStreak,game.streak);
+  game.wins++;
+
+  updateUI();
+
+  setTimeout(()=>{
+    if(game.wins>=config.roundsPerTier) {
+      game.tier++;
+      game.wins=0;
+      game.lives=Math.min(config.maxLives,game.lives+1);
+
+      popup(
+        "TIER PASSED!",
+        "Amazing! You reached Tier "+game.tier,
+        newRound
+      );
+
+    } else {
+      newRound();
+    }
+  },1100);
+}
+
+function wrongCard(el) {
+  game.chances--;
+  el.classList.add("wrong");
+
+  sound(180,.25);
+
+  updateUI();
+
+  setTimeout(()=>{
+    el.querySelector(".inner").classList.remove("flipped");
+    el.classList.remove("wrong");
+  },700);
+
+  if(game.chances<=0) {
+    game.active=false;
+
+    setTimeout(()=>{
+      game.lives--;
+      game.streak=0;
+
+      updateUI();
+
+      if(game.lives<=0) {
+        gameOver();
+      } else {
+        newRound();
+      }
+    },900);
+  }
+}
+
+$("hint").onclick=()=>{
+  if(!game.active||game.hints<=0) return;
+
+  game.hints--;
+
+  const el=game.elements[game.match];
+
+  el.classList.add("hint");
+
+  setTimeout(()=>{
+    el.classList.remove("hint");
+  },1400);
+
+  sound(900,.2);
+  updateUI();
 };
 
-window.addEventListener('resize',()=>{
-if(state.round.length){
-const pos=layout();
+function popup(title,message,callback) {
+  game.active=false;
 
-[...$('cards').children].forEach((el,i)=>{
-el.style.left=pos[i].x+'px';
-el.style.top=pos[i].y+'px';
-});
-}
-});
+  $("popupTitle").textContent=title;
+  $("popupText").textContent=message;
 
-document.addEventListener('visibilitychange',()=>{
-if(document.hidden&&audioCtx?.state==='running'){
-audioCtx.suspend();
-}else if(audioCtx?.state==='suspended'){
-audioCtx.resume();
+  $("popupBtn").onclick=()=>{
+    showScreen(null);
+    callback();
+  };
+
+  showScreen("popup");
 }
+
+function gameOver() {
+  game.active=false;
+  clearInterval(game.timerID);
+
+  popup(
+    "GAME OVER",
+    "Final Score: "+game.score+
+    "\nBest Streak: "+game.bestStreak+
+    "\nTier Reached: "+game.tier,
+    ()=>{
+      showScreen("homeScreen");
+    }
+  );
+}
+
+window.addEventListener("resize",()=>{
+  if(!game.elements.length) return;
+
+  const pos=positions();
+
+  game.elements.forEach((el,i)=>{
+    el.style.left=pos[i].x+"px";
+    el.style.top=pos[i].y+"px";
+  });
 });
 
 updateUI();
 
-})();
 </script>
-
 </body>
 </html>
