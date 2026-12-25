@@ -1,1323 +1,914 @@
-class AudioManager {
-  constructor() {
-    this.ctx = null;
-    this.bgmGain = null;
-    this.sfxGain = null;
-    this.bgmSource = null;
-    this.bgmBuffer = null;
-    this.sfxBuffers = {};
-    this.bgmName = null;
-    this.initialized = false;
-    this.unlocked = false;
-    this.volume = 0.6;
-    this._loading = new Set();
-  }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111126">
+<title>One Card Peek</title>
 
-  async init() {
-    if (this.initialized) return;
-    try {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContext) throw new Error("AudioContext not supported");
-
-      this.ctx = new AudioContext();
-
-      this.bgmGain = this.ctx.createGain();
-      this.sfxGain = this.ctx.createGain();
-
-      this.bgmGain.connect(this.ctx.destination);
-      this.sfxGain.connect(this.ctx.destination);
-
-      this.bgmGain.gain.value = this.volume * 0.5;
-      this.sfxGain.gain.value = this.volume;
-
-      this.initialized = true;
-    } catch (e) {
-      this.initialized = false;
-      this.ctx = null;
-      this.bgmGain = null;
-      this.sfxGain = null;
-    }
-  }
-
-  unlock() {
-    if (!this.initialized || !this.ctx) return;
-    try {
-      if (this.ctx.state === "suspended") {
-        this.ctx.resume().catch(() => {});
-      }
-      this.unlocked = true;
-    } catch (e) {}
-  }
-
-  async loadAudio(name, url) {
-    if (!this.initialized || !this.ctx) return;
-    try {
-      if (this.sfxBuffers[name] || this.bgmName === name) return;
-      if (this._loading.has(name)) return;
-      this._loading.add(name);
-
-      const response = await fetch(url, { cache: "force-cache" });
-      if (!response.ok) return;
-
-      const arrayBuffer = await response.arrayBuffer();
-      const audioBuffer = await this.ctx.decodeAudioData(arrayBuffer);
-
-      if (assets[name] && assets[name].subtype === "music") {
-        this.bgmBuffer = audioBuffer;
-        this.bgmName = name;
-      } else {
-        this.sfxBuffers[name] = audioBuffer;
-      }
-    } catch (e) {
-      // ignore
-    } finally {
-      this._loading.delete(name);
-    }
-  }
-
-  playBGM(name) {
-    if (!this.unlocked || !this.initialized || !this.ctx) return;
-
-    if (this.bgmName === name && this.bgmSource) return;
-
-    this.stopBGM();
-    this.bgmName = name;
-
-    if (this.bgmBuffer) {
-      this.bgmSource = this.ctx.createBufferSource();
-      this.bgmSource.buffer = this.bgmBuffer;
-      this.bgmSource.loop = true;
-      this.bgmSource.connect(this.bgmGain);
-      try {
-        this.bgmSource.start();
-      } catch (e) {
-        this.bgmSource = null;
-      }
-    }
-  }
-
-  stopBGM() {
-    if (this.bgmSource) {
-      try {
-        this.bgmSource.stop();
-      } catch (e) {}
-      this.bgmSource = null;
-    }
-  }
-
-  playSFX(name) {
-    if (!this.unlocked || !this.initialized || !this.ctx) return;
-    const buffer = this.sfxBuffers[name];
-
-    if (buffer) {
-      const source = this.ctx.createBufferSource();
-      source.buffer = buffer;
-      source.connect(this.sfxGain);
-      try {
-        source.start();
-      } catch (e) {}
-    } else {
-      this._fallbackSFX(name);
-    }
-  }
-
-  _fallbackSFX(name) {
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    osc.connect(gain);
-    gain.connect(this.sfxGain || this.ctx.destination);
-
-    gain.gain.setValueAtTime(0.0001, now);
-
-    if (name === "flip_sound") {
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(600, now);
-      osc.frequency.exponentialRampToValueAtTime(300, now + 0.1);
-      gain.gain.setValueAtTime(0.15, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-      try {
-        osc.start(now);
-        osc.stop(now + 0.11);
-      } catch (e) {}
-    } else if (name === "match_sound") {
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(523, now);
-      osc.frequency.setValueAtTime(659, now + 0.1);
-      osc.frequency.setValueAtTime(784, now + 0.2);
-      gain.gain.setValueAtTime(0.2, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-      try {
-        osc.start(now);
-        osc.stop(now + 0.41);
-      } catch (e) {}
-    } else if (name === "mismatch_sound") {
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(200, now);
-      osc.frequency.exponentialRampToValueAtTime(100, now + 0.3);
-      gain.gain.setValueAtTime(0.15, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-      try {
-        osc.start(now);
-        osc.stop(now + 0.31);
-      } catch (e) {}
-    } else if (name === "tier_up_sound") {
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(440, now);
-      osc.frequency.setValueAtTime(554, now + 0.1);
-      osc.frequency.setValueAtTime(659, now + 0.2);
-      osc.frequency.setValueAtTime(880, now + 0.3);
-      gain.gain.setValueAtTime(0.2, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-      try {
-        osc.start(now);
-        osc.stop(now + 0.51);
-      } catch (e) {}
-    } else {
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(440, now);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-      try {
-        osc.start(now);
-        osc.stop(now + 0.16);
-      } catch (e) {}
-    }
-  }
-
-  pause() {
-    if (this.ctx && this.ctx.state === "running") {
-      this.ctx.suspend().catch(() => {});
-    }
-  }
-
-  resume() {
-    if (this.ctx && this.ctx.state === "suspended") {
-      this.ctx.resume().catch(() => {});
-    }
-  }
+<style>
+:root{
+--bg:#111126;
+--panel:#171a31;
+--cyan:#55e9e7;
+--muted:#91a4b9;
+--yellow:#ffe329;
+--pink:#ff496d;
 }
 
-const audioManager = new AudioManager();
+*{box-sizing:border-box}
 
-const CARD_THEMES = {
-  animals: {
-    name: "Cute Animals",
-    preview: "theme_animal_preview",
-    previewId: "previewAnimals",
-    cards: ["animal_01", "animal_02", "animal_03", "animal_04", "animal_05", "animal_06", "animal_07", "animal_08", "animal_09", "animal_10"]
-  },
-  space: {
-    name: "Space Voyage",
-    preview: "theme_space_preview",
-    previewId: "previewSpace",
-    cards: ["space_01", "space_02", "space_03", "space_04", "space_05", "space_06", "space_07", "space_08", "space_09", "space_10"]
-  },
-  food: {
-    name: "Tasty Food",
-    preview: "theme_food_preview",
-    previewId: "previewFood",
-    cards: ["food_01", "food_02", "food_03", "food_04", "food_05", "food_06", "food_07", "food_08", "food_09", "food_10"]
-  },
-  ocean: {
-    name: "Ocean Life",
-    preview: "theme_ocean_preview",
-    previewId: "previewOcean",
-    cards: ["ocean_01", "ocean_02", "ocean_03", "ocean_04", "ocean_05", "ocean_06", "ocean_07", "ocean_08", "ocean_09", "ocean_10"]
-  },
-  vehicles: {
-    name: "Vehicles",
-    preview: "theme_vehicles_preview",
-    previewId: "previewVehicles",
-    cards: ["vehicles_01", "vehicles_02", "vehicles_03", "vehicles_04", "vehicles_05", "vehicles_06", "vehicles_07", "vehicles_08", "vehicles_09", "vehicles_10"]
-  },
-  nature: {
-    name: "Nature",
-    preview: "theme_nature_preview",
-    previewId: "previewNature",
-    cards: ["nature_01", "nature_02", "nature_03", "nature_04", "nature_05", "nature_06", "nature_07", "nature_08", "nature_09", "nature_10"]
-  },
-  sports: {
-    name: "Sports",
-    preview: "theme_sports_preview",
-    previewId: "previewSports",
-    cards: ["sports_01", "sports_02", "sports_03", "sports_04", "sports_05", "sports_06", "sports_07", "sports_08", "sports_09", "sports_10"]
-  },
-  fantasy: {
-    name: "Fantasy",
-    preview: "theme_fantasy_preview",
-    previewId: "previewFantasy",
-    cards: ["fantasy_01", "fantasy_02", "fantasy_03", "fantasy_04", "fantasy_05", "fantasy_06", "fantasy_07", "fantasy_08", "fantasy_09", "fantasy_10"]
-  }
+html,body{
+margin:0;
+width:100%;
+height:100%;
+overflow:hidden;
+background:var(--bg);
+color:#f3f8ff;
+font-family:system-ui,Arial,sans-serif;
+touch-action:pan-y;
+}
+
+body{
+background:radial-gradient(ellipse at 50% 48%,#20203c,#15152d 48%,#0c1020);
+}
+
+#app{
+position:relative;
+width:100%;
+height:100%;
+max-width:600px;
+margin:auto;
+overflow:hidden;
+}
+
+.topbar{
+position:absolute;
+z-index:5;
+top:0;
+left:0;
+right:0;
+min-height:66px;
+padding:10px 14px;
+display:flex;
+align-items:center;
+justify-content:space-between;
+background:linear-gradient(#101326ef,#101326a8);
+}
+
+.stats{
+display:flex;
+gap:12px;
+align-items:center;
+font-size:12px;
+}
+
+.score-ring{
+width:33px;
+height:33px;
+border:2px solid var(--cyan);
+border-radius:50%;
+display:grid;
+place-items:center;
+color:var(--cyan);
+}
+
+.statblock{line-height:1.55}
+.statblock b{color:var(--cyan)}
+
+.lives{display:flex;gap:5px}
+
+.life{
+width:12px;
+height:12px;
+border-radius:50%;
+background:var(--pink);
+}
+
+.life.lost{background:#394052}
+
+.timer{
+font-size:13px;
+color:#d6e8fa;
+}
+
+.arena{
+position:absolute;
+inset:66px 0 0;
+}
+
+.ring{
+position:absolute;
+width:min(78vw,390px);
+height:min(78vw,390px);
+max-height:48vh;
+max-width:48vh;
+left:50%;
+top:49%;
+transform:translate(-50%,-50%);
+border:1px solid #55e9e71b;
+border-radius:50%;
+}
+
+.target-wrap{
+position:absolute;
+left:50%;
+top:49%;
+transform:translate(-50%,-50%);
+width:clamp(76px,19vw,104px);
+height:clamp(98px,24.7vw,135px);
+z-index:2;
+}
+
+.target-label{
+position:absolute;
+top:calc(100% + 5px);
+left:0;
+right:0;
+text-align:center;
+font-size:9px;
+letter-spacing:2px;
+color:#6c879d;
+}
+
+.cards{
+position:absolute;
+inset:0;
+}
+
+.card-wrap{
+position:absolute;
+width:clamp(54px,14vw,76px);
+height:clamp(70px,18.2vw,99px);
+perspective:800px;
+transition:left .65s cubic-bezier(.2,.8,.2,1),
+top .65s cubic-bezier(.2,.8,.2,1);
+}
+
+.card-inner{
+width:100%;
+height:100%;
+position:relative;
+transform-style:preserve-3d;
+transition:transform .48s cubic-bezier(.2,.75,.2,1);
+}
+
+.card-inner.flipped{
+transform:rotateY(180deg);
+}
+
+.card-face,.card-back{
+position:absolute;
+inset:0;
+border-radius:12px;
+backface-visibility:hidden;
+display:grid;
+place-items:center;
+border:1.5px solid var(--cyan);
+box-shadow:0 0 12px #55e9e72b;
+}
+
+.card-face{
+background:linear-gradient(145deg,#f7fbff,#cbd7e5);
+color:#18233a;
+transform:rotateY(180deg);
+font-size:clamp(28px,8vw,42px);
+}
+
+.card-back{
+background:linear-gradient(145deg,#26334a,#18243b);
+border-color:#68839c;
+}
+
+.card-back:before{
+content:"";
+position:absolute;
+inset:7px;
+border:1px solid #8ba8c355;
+border-radius:7px;
+background:repeating-linear-gradient(
+135deg,transparent 0 6px,#7d9bb01c 6px 8px
+);
+}
+
+.card-back:after{
+content:"✦";
+position:relative;
+color:#8ba8c366;
+font-size:18px;
+}
+
+.card-wrap.correct .card-face{
+box-shadow:0 0 24px #55e9e7aa;
+}
+
+.card-wrap.wrong{
+animation:shake .35s;
+}
+
+.card-wrap.hint .card-back{
+box-shadow:0 0 22px #ffe329;
+border-color:var(--yellow);
+}
+
+@keyframes shake{
+0%,100%{translate:0}
+25%{translate:-6px}
+75%{translate:6px}
+}
+
+#hint{
+position:absolute;
+right:22px;
+bottom:22px;
+width:48px;
+height:48px;
+border:0;
+border-radius:50%;
+background:var(--yellow);
+color:#29252a;
+font-size:24px;
+font-weight:800;
+z-index:6;
+}
+
+#hint:disabled{opacity:.45}
+
+.overlay{
+position:absolute;
+inset:0;
+z-index:10;
+background:#090d1bd9;
+display:flex;
+align-items:center;
+justify-content:center;
+padding:22px;
+backdrop-filter:blur(5px);
+}
+
+.panel{
+width:min(100%,390px);
+max-height:88%;
+overflow:auto;
+text-align:center;
+padding:24px 20px;
+border:1px solid #55e9e77a;
+border-radius:19px;
+background:linear-gradient(145deg,#1b2340,#11172c);
+}
+
+.logo{
+font-size:29px;
+font-weight:800;
+color:var(--cyan);
+}
+
+.subtitle{
+font-size:12px;
+color:#aab9cc;
+margin:8px 0 20px;
+}
+
+.btn{
+display:block;
+width:100%;
+padding:13px 16px;
+margin:9px 0;
+border:1px solid #55e9e777;
+border-radius:11px;
+background:#1c3449;
+color:white;
+font-size:14px;
+font-weight:700;
+}
+
+.btn.primary{
+background:linear-gradient(90deg,#4fe1df,#62f0df);
+color:#102331;
+border:0;
+}
+
+.choice{
+display:flex;
+align-items:center;
+text-align:left;
+gap:12px;
+padding:12px;
+margin:9px 0;
+border:1px solid #55e9e766;
+border-radius:12px;
+background:#17243a;
+color:white;
+width:100%;
+}
+
+.choice .icon{
+font-size:25px;
+width:38px;
+}
+
+.choice strong{
+display:block;
+font-size:14px;
+}
+
+.choice small{
+color:#9eafc2;
+}
+
+.panel h2{
+color:var(--cyan);
+}
+
+.hidden{display:none!important}
+
+.popup-title{
+font-size:21px;
+font-weight:800;
+color:var(--yellow);
+}
+
+.popup-copy{
+white-space:pre-line;
+}
+
+@media(min-width:500px){
+.card-wrap{width:72px;height:94px}
+.target-wrap{width:96px;height:125px}
+}
+</style>
+</head>
+
+<body>
+<div id="app">
+
+<header class="topbar">
+<div class="stats">
+<div class="score-ring">◉</div>
+<div class="statblock">
+<div id="score">Score: 0</div>
+<div id="streak">Streak: 0 (x1.0)</div>
+</div>
+<div class="statblock">
+<div id="tier">Tier 1</div>
+<div id="chances">3 Chances</div>
+</div>
+</div>
+
+<div class="lives" id="lives"></div>
+<div class="timer" id="timer">∞</div>
+</header>
+
+<main class="arena">
+<div class="ring"></div>
+
+<div id="target" class="target-wrap">
+<div class="card-inner flipped" id="targetInner">
+<div class="card-face">
+<span id="targetEmoji">🐱</span>
+</div>
+<div class="card-back"></div>
+</div>
+<div class="target-label">TARGET</div>
+</div>
+
+<div class="cards" id="cards"></div>
+
+<button id="hint">?</button>
+</main>
+
+<div class="overlay" id="startScreen">
+<div class="panel">
+<div class="logo">One Card Peek</div>
+<div class="subtitle">
+Find the matching card. Fast recognition wins!
+</div>
+<button class="btn primary" id="play">Play</button>
+<p>Tap a hidden card to flip it.</p>
+</div>
+</div>
+
+<div class="overlay hidden" id="modeScreen">
+<div class="panel">
+<h2>Choose Your Mode</h2>
+<button class="btn" data-mode="classic">Classic</button>
+<button class="btn" data-mode="peek">Quick Peek</button>
+<button class="btn" data-mode="peekShuffle">
+Peek &amp; Shuffle
+</button>
+</div>
+</div>
+
+<div class="overlay hidden" id="themeScreen">
+<div class="panel">
+<h2>Choose Your Cards</h2>
+<div id="themeChoices"></div>
+</div>
+</div>
+
+<div class="overlay hidden" id="popup">
+<div class="panel">
+<div class="popup-title" id="popupTitle"></div>
+<p class="popup-copy" id="popupText"></p>
+<button class="btn primary" id="popupButton">Continue</button>
+</div>
+</div>
+
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+
+const THEMES={
+animals:{name:'Cute Animals',icon:'🐱',items:['🐱','🐶','🐼','🦊','🐸','🐵','🐰','🦁','🐨','🐯']},
+space:{name:'Space Voyage',icon:'🌌',items:['🌙','🪐','🚀','🌎','⭐','☄️','👽','🌟','🛰️','🌞']},
+food:{name:'Tasty Food',icon:'🍓',items:['🍓','🍕','🍔','🍩','🍉','🍟','🍦','🍪','🍇','🥑']},
+ocean:{name:'Ocean Life',icon:'🐬',items:['🐬','🐳','🦀','🐙','🐠','🦈','🐢','🪼','🦭','🐚']},
+vehicles:{name:'Vehicles',icon:'🚗',items:['🚗','🚕','🚌','🚑','🚀','✈️','🚲','🚜','🚁','🚂']},
+nature:{name:'Nature',icon:'🌿',items:['🌻','🌳','🍀','🌵','🌈','🌺','🍁','🌴','🌼','🌲']},
+sports:{name:'Sports',icon:'⚽',items:['⚽','🏀','🏈','🎾','🏐','🏓','🥊','🏆','⚾','🏸']},
+fantasy:{name:'Fantasy',icon:'🐉',items:['🐉','🦄','🧙','🧚','🧜','🧞','🪄','🏰','🐲','✨']}
 };
 
-class Game {
-  constructor() {
-    this.canvas = document.getElementById("gameCanvas");
-    this.ctx = this.canvas ? this.canvas.getContext("2d") : null;
-
-    this.cardContainer = document.getElementById("cardContainer");
-    this.topBar = document.getElementById("topBar");
-    this.uiOverlay = document.getElementById("uiOverlay");
-    this.homeBtn = document.getElementById("homeBtn");
-    this.scoreDisplay = document.getElementById("scoreDisplay");
-    this.streakDisplay = document.getElementById("streakDisplay");
-    this.livesDisplay = document.getElementById("livesDisplay");
-    this.tierDisplay = document.getElementById("tierDisplay");
-    this.chancesDisplay = document.getElementById("chancesDisplay");
-    this.timerDisplay = document.getElementById("timerDisplay");
-    this.hintBtn = document.getElementById("hintBtn");
-    this.popupOverlay = document.getElementById("popupOverlay");
-    this.popupTitle = document.getElementById("popupTitle");
-    this.popupText = document.getElementById("popupText");
-    this.popupBtn1 = document.getElementById("popupBtn1");
-    this.popupBtn2 = document.getElementById("popupBtn2");
-    this.startScreen = document.getElementById("startScreen");
-    this.startBtn = document.getElementById("startBtn");
-    this.loadingOverlay = document.getElementById("loadingOverlay");
-    this.progressFill = document.getElementById("progressFill");
-
-    this.width = 0;
-    this.height = 0;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    this.selectedTheme = "animals";
-    this.themesBound = false;
-    this.selectedMode = null;
-    this.peekPhase = false;
-    this.peekTimeoutId = null;
-    this.modesBound = false;
-
-    this.state = "loading";
-    this.score = 0;
-    this.streak = 0;
-    this.bestStreak = 0;
-    this.lives = config["maxLives"];
-    this.tier = 1;
-    this.roundWinsInTier = 0;
-    this.roundsNeededForTier = config["roundsPerTier"];
-    this.hintsRemaining = config["hintsPerRun"];
-    this.targetZoom = 1;
-    this.currentZoom = 1;
-
-    this.cards = [];
-    this.targetCard = null;
-    this.matchIndex = -1;
-    this.triedIndices = new Set();
-    this.chancesLeft = config["chancesPerRound"];
-    this.roundActive = false;
-    this.gameTimer = 0;
-    this.popupOpen = false;
-
-    this.touchStartX = 0;
-    this.touchStartY = 0;
-    this.swipeThreshold = 40;
-
-    this.bgGradientOffset = 0;
-    this.particles = [];
-
-    this.lastTime = 0;
-    this.animFrame = null;
-
-    this.hintActive = false;
-    this.hintTimer = 0;
-
-    this.targetCardPos = null;
-    this.targetCardElement = null;
-    this.targetCardInner = null;
-
-    this.cardPositions = [];
-    this.cardElements = [];
-
-    this._resize = this._resize.bind(this);
-    this._gameLoop = this._gameLoop.bind(this);
-    this._handleTouchStart = this._handleTouchStart.bind(this);
-    this._handleTouchMove = this._handleTouchMove.bind(this);
-    this._handleTouchEnd = this._handleTouchEnd.bind(this);
-
-    this._onVisibilityChange = () => {
-      if (document.hidden) {
-        audioManager.pause();
-      } else {
-        audioManager.resume();
-        if (this.canvas && !this.animFrame && this.state !== "loading" && this.state !== "gameover") {
-          this.lastTime = performance.now();
-          this.animFrame = requestAnimationFrame(this._gameLoop);
-        }
-      }
-    };
-
-    this._onPageHide = () => {
-      audioManager.pause();
-    };
-
-    this._onCardTap = this._onCardTap.bind(this);
-
-    this._onCardPointerDown = (index) => (e) => {
-      if (e.isPrimary === false) return;
-      if (this.state !== "playing") return;
-      if (e.cancelable) e.preventDefault();
-      this._onCardTap(index);
-    };
-
-    this._onMouseDown = (e) => {
-      audioManager.unlock();
-      this.touchStartX = e.clientX;
-      this.touchStartY = e.clientY;
-    };
-
-    this._onMouseUp = (e) => {
-      const dx = e.clientX - this.touchStartX;
-      const dy = e.clientY - this.touchStartY;
-
-      if (Math.abs(dx) < this.swipeThreshold && Math.abs(dy) < this.swipeThreshold) {
-        this._handleTap(e.clientX, e.clientY);
-      } else if (Math.abs(dx) > this.swipeThreshold) {
-        this.targetZoom = Math.max(0.9, Math.min(1.2, this.targetZoom + (dx > 0 ? 0.1 : -0.1)));
-      }
-    };
-
-    this._unlocksBound = false;
-    this._mouseListenersAttached = false;
-    this._initStarted = false;
-
-    this._startRequested = false;
-
-    this._handleTap = this._handleTap.bind(this);
-
-    this.init();
-
-    document.addEventListener("visibilitychange", this._onVisibilityChange, { passive: true });
-    window.addEventListener("pagehide", this._onPageHide, { passive: true });
-
-    if (this.canvas) {
-      this.canvas.addEventListener("contextmenu", (e) => e.preventDefault(), { passive: false });
-    }
-  }
-
-  async init() {
-    if (this._initStarted) return;
-    this._initStarted = true;
-
-    window.addEventListener("resize", this._resize, { passive: true });
-    this._resize();
-
-    await audioManager.init();
-
-    const assetKeys = Object.keys(assets);
-    const total = assetKeys.length || 1;
-    let loaded = 0;
-
-    const updateProgress = () => {
-      if (!this.progressFill) return;
-      const pct = Math.max(0, Math.min(100, Math.round((loaded / total) * 100)));
-      this.progressFill.style.width = pct + "%";
-    };
-
-    updateProgress();
-
-    const preloadPromises = [];
-    for (const key of assetKeys) {
-      const asset = assets[key];
-      if (asset && asset.type === "audio") {
-        preloadPromises.push(
-          audioManager.loadAudio(key, asset.url).finally(() => {
-            loaded++;
-            updateProgress();
-          })
-        );
-      } else {
-        loaded++;
-        updateProgress();
-      }
-    }
-
-    const timeoutMs = 10000;
-    await Promise.race([Promise.allSettled(preloadPromises), new Promise((resolve) => setTimeout(resolve, timeoutMs))]);
-
-    if (this.loadingOverlay) {
-      this.loadingOverlay.style.opacity = "0";
-      setTimeout(() => {
-        if (!this.loadingOverlay) return;
-        this.loadingOverlay.style.display = "none";
-        this.state = "start";
-        this._maybeStartLoop();
-      }, 400);
-    } else {
-      this.state = "start";
-      this._maybeStartLoop();
-    }
-
-    if (this.startBtn) {
-      this.startBtn.addEventListener(
-        "click",
-        () => {
-          audioManager.unlock();
-          this.showModeSelection();
-        },
-        { passive: true }
-      );
-    }
-
-    if (this.homeBtn) {
-      this.homeBtn.addEventListener(
-        "click",
-        () => {
-          audioManager.unlock();
-          this.goHome();
-        },
-        { passive: true }
-      );
-    }
-
-    if (this.hintBtn) {
-      this.hintBtn.addEventListener(
-        "click",
-        () => {
-          audioManager.unlock();
-          this.useHint();
-        },
-        { passive: true }
-      );
-    }
-
-    if (this.canvas) {
-      this.canvas.addEventListener("touchstart", this._handleTouchStart, { passive: false });
-      this.canvas.addEventListener("touchmove", this._handleTouchMove, { passive: false });
-      this.canvas.addEventListener("touchend", this._handleTouchEnd, { passive: false });
-      this.canvas.addEventListener("touchcancel", this._handleTouchEnd, { passive: false });
-
-      if (!this._mouseListenersAttached) {
-        this.canvas.addEventListener("mousedown", this._onMouseDown, { passive: true });
-        window.addEventListener("mouseup", this._onMouseUp, { passive: true });
-        this._mouseListenersAttached = true;
-      }
-
-      if (!this._unlocksBound) {
-        const unlockOnce = () => audioManager.unlock();
-        this.canvas.addEventListener("touchstart", unlockOnce, { passive: true, once: true });
-        this.canvas.addEventListener("mousedown", unlockOnce, { passive: true, once: true });
-        this._unlocksBound = true;
-      }
-    }
-
-    this._maybeStartLoop();
-  }
-
-  _maybeStartLoop() {
-    if (!this.canvas || !this.ctx) return;
-    if (this.animFrame) return;
-    if (this.state === "loading") return;
-    this.lastTime = performance.now();
-    this.animFrame = requestAnimationFrame(this._gameLoop);
-  }
-
-  showThemeSelection() {
-    if (this.startScreen) this.startScreen.style.display = "none";
-    const modeScreen = document.getElementById("modeScreen");
-    if (modeScreen) modeScreen.style.display = "none";
-    const themeScreen = document.getElementById("themeScreen");
-    if (themeScreen) themeScreen.style.display = "flex";
-
-    for (const key in CARD_THEMES) {
-      const t = CARD_THEMES[key];
-      const img = document.getElementById(t.previewId);
-      const asset = assets[t.preview];
-      if (img && asset && asset.url) {
-        img.src = asset.url;
-      }
-    }
-
-    if (!this.themesBound) {
-      this.themesBound = true;
-      const themeScreenEl = document.getElementById("themeScreen");
-      document.querySelectorAll(".theme-item").forEach((el) => {
-        el.addEventListener(
-          "click",
-          () => {
-            const themeKey = el.dataset.theme;
-            if (CARD_THEMES[themeKey]) {
-              this.selectedTheme = themeKey;
-              if (themeScreenEl) themeScreenEl.style.display = "none";
-              this.startGame();
-            }
-          },
-          { passive: true }
-        );
-      });
-    }
-  }
-
-  showModeSelection() {
-    if (this.startScreen) this.startScreen.style.display = "none";
-    const themeScreen = document.getElementById("themeScreen");
-    if (themeScreen) themeScreen.style.display = "none";
-    const modeScreen = document.getElementById("modeScreen");
-    if (modeScreen) modeScreen.style.display = "flex";
-
-    if (!this.modesBound) {
-      this.modesBound = true;
-      const modeScreenEl = document.getElementById("modeScreen");
-      document.querySelectorAll(".mode-item").forEach((el) => {
-        el.addEventListener(
-          "click",
-          () => {
-            const mode = el.dataset.mode;
-            if (mode) {
-              this.selectedMode = mode;
-              if (modeScreenEl) modeScreenEl.style.display = "none";
-              this.showThemeSelection();
-            }
-          },
-          { passive: true }
-        );
-      });
-    }
-  }
-
-  _resize() {
-    if (!this.canvas || !this.ctx) return;
-
-    this.width = Math.max(1, window.innerWidth);
-    this.height = Math.max(1, window.innerHeight);
-
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.floor(this.width * this.dpr);
-    this.canvas.height = Math.floor(this.height * this.dpr);
-    this.canvas.style.width = this.width + "px";
-    this.canvas.style.height = this.height + "px";
-
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-
-    this._positionCards();
-    if (this.cardPositions && this.cardPositions.length > 0) {
-      if (this.targetCardPos && this.targetCardElement) {
-        this.targetCardElement.style.left = this.targetCardPos.x + "px";
-        this.targetCardElement.style.top = this.targetCardPos.y + "px";
-        this.targetCardElement.style.width = this.targetCardPos.size + "px";
-        this.targetCardElement.style.height = this.targetCardPos.size * 1.3 + "px";
-      }
-      for (let i = 0; i < (this.cardElements || []).length; i++) {
-        const pos = this.cardPositions[i];
-        const el = this.cardElements[i];
-        if (!pos || !el) continue;
-        el.style.left = pos.x + "px";
-        el.style.top = pos.y + "px";
-        el.style.width = pos.size + "px";
-        el.style.height = pos.size * 1.3 + "px";
-      }
-    }
-  }
-
-  startGame() {
-    if (this.state === "playing") return;
-
-    this.score = 0;
-    this.streak = 0;
-    this.bestStreak = 0;
-    this.lives = config["maxLives"];
-    this.tier = 1;
-    this.roundWinsInTier = 0;
-    this.hintsRemaining = config["hintsPerRun"];
-    this.targetZoom = 1;
-    this.currentZoom = 1;
-    this.hintActive = false;
-    this.peekPhase = false;
-    this.popupOpen = false;
-    this.gameTimer = config["infiniteTime"] ? Infinity : config["gameDuration"];
-
-    if (this.peekTimeoutId) {
-      clearTimeout(this.peekTimeoutId);
-      this.peekTimeoutId = null;
-    }
-
-    this.particles = [];
-    this.triedIndices.clear();
-    this.roundActive = false;
-
-    audioManager.playBGM("background_music");
-
-    if (this.uiOverlay) this.uiOverlay.style.display = "block";
-
-    this._updateUI();
-    this.startRound();
-
-    this.state = "playing";
-    this.lastTime = performance.now();
-    if (this.animFrame) cancelAnimationFrame(this.animFrame);
-    this.animFrame = requestAnimationFrame(this._gameLoop);
-  }
-
-  goHome() {
-    this.state = "start";
-    this.roundActive = false;
-    this.popupOpen = false;
-
-    if (this.peekTimeoutId) {
-      clearTimeout(this.peekTimeoutId);
-      this.peekTimeoutId = null;
-    }
-
-    this._clearCards();
-    this._hidePopup();
-
-    if (this.uiOverlay) this.uiOverlay.style.display = "none";
-    audioManager.stopBGM();
-
-    if (this.animFrame) {
-      cancelAnimationFrame(this.animFrame);
-      this.animFrame = null;
-    }
-
-    if (this.startScreen) {
-      this.startScreen.style.display = "flex";
-    }
-    const themeScreen = document.getElementById("themeScreen");
-    if (themeScreen) themeScreen.style.display = "none";
-    const modeScreen = document.getElementById("modeScreen");
-    if (modeScreen) modeScreen.style.display = "none";
-
-    this.lastTime = performance.now();
-    this._maybeStartLoop();
-  }
-
-  startRound() {
-    if (this.peekTimeoutId) {
-      clearTimeout(this.peekTimeoutId);
-      this.peekTimeoutId = null;
-    }
-
-    this.triedIndices.clear();
-    this.chancesLeft = config["chancesPerRound"];
-    this.roundActive = false;
-    this.hintActive = false;
-    this.peekPhase = false;
-
-    this._clearCards();
-
-    const theme = CARD_THEMES[this.selectedTheme] || CARD_THEMES["animals"];
-    const baseSize = Number(config["themePoolBaseSize"] || 0);
-    const perTier = Number(config["themePoolPerTier"] || 0);
-    const poolSize = Math.min(theme.cards.length, baseSize + (this.tier - 1) * perTier);
-
-    const pool = theme.cards.slice(0, poolSize > 0 ? poolSize : theme.cards.length);
-    const targetImage = pool[Math.floor(Math.random() * pool.length)];
-
-    this.targetCard = { imageKey: targetImage };
-
-    this.cards = [];
-    this.matchIndex = Math.floor(Math.random() * 8);
-
-    for (let i = 0; i < 8; i++) {
-      if (i === this.matchIndex) {
-        this.cards.push({ imageKey: targetImage });
-      } else {
-        let decoyPool = pool.filter((k) => k !== targetImage);
-        if (decoyPool.length === 0) decoyPool = pool;
-        const key = decoyPool[Math.floor(Math.random() * decoyPool.length)];
-        this.cards.push({ imageKey: key });
-      }
-    }
-
-    this._positionCards();
-    this._createCardElements();
-
-    if (this.selectedMode === "peek") {
-      this._startPeekPhase(config["peekDurationQuick"], false);
-    } else if (this.selectedMode === "peekShuffle") {
-      this._startPeekPhase(config["peekDurationShuffle"], true);
-    } else {
-      this.roundActive = true;
-    }
-
-    this._updateUI();
-  }
-
-  _startPeekPhase(duration, shuffleAfter) {
-    this.peekPhase = true;
-    this.roundActive = false;
-
-    for (let i = 0; i < 8; i++) {
-      const cardInnerEl = document.getElementById("card-" + i);
-      if (cardInnerEl) cardInnerEl.classList.add("flipped");
-    }
-
-    if (this.selectedMode === "peek" && this.targetCardInner) {
-      this.targetCardInner.classList.remove("flipped");
-    }
-
-    if (this.peekTimeoutId) clearTimeout(this.peekTimeoutId);
-
-    const safeDuration = Number(duration || 0);
-    this.peekTimeoutId = setTimeout(() => {
-      if (this.state !== "playing") return;
-
-      for (let i = 0; i < 8; i++) {
-        const cardInnerEl = document.getElementById("card-" + i);
-        if (cardInnerEl) cardInnerEl.classList.remove("flipped");
-      }
-
-      if (shuffleAfter) {
-        this._shuffleCards();
-        this._updateCardFaces();
-      }
-
-      if (this.selectedMode === "peek" && this.targetCardInner) {
-        this.targetCardInner.classList.add("flipped");
-      }
-
-      this.peekPhase = false;
-      this.roundActive = true;
-      this.peekTimeoutId = null;
-      this._updateUI();
-    }, Math.max(0, safeDuration) * 1000);
-  }
-
-  _shuffleCards() {
-    const arr = this.cards.slice();
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    this.cards = arr;
-
-    for (let i = 0; i < this.cards.length; i++) {
-      if (this.cards[i].imageKey === this.targetCard.imageKey) {
-        this.matchIndex = i;
-        break;
-      }
-    }
-  }
-
-  _updateCardFaces() {
-    for (let i = 0; i < 8; i++) {
-      const wrapper = this.cardElements[i];
-      if (!wrapper) continue;
-
-      const face = wrapper.querySelector(".card-face");
-      const imgUrl = assets[this.cards[i].imageKey]?.url || "";
-
-      if (face) {
-        if (imgUrl) {
-          face.innerHTML = `<img src="${imgUrl}" alt="" draggable="false">`;
-        } else {
-          face.innerHTML = `<div style="font-size:28px;color:#4deeea;">?</div>`;
-        }
-      }
-    }
-  }
-
-  _positionCards() {
-    const centerX = this.width / 2;
-    const centerY = this.height * 0.52;
-    const radius = Math.min(this.width, this.height) * (Number(config["cardSpacingFactor"]) || 0.34);
-    const cardSize = Math.min(80, this.width * 0.18);
-
-    this.cardPositions = [];
-    for (let i = 0; i < 8; i++) {
-      const angle = (i / 8) * Math.PI * 2 - Math.PI / 2;
-      this.cardPositions.push({
-        x: centerX + Math.cos(angle) * radius - cardSize / 2,
-        y: centerY + Math.sin(angle) * radius - cardSize / 2,
-        size: cardSize
-      });
-    }
-
-    const targetSize = cardSize * Number(config["targetCardScale"] || 1);
-    this.targetCardPos = {
-      x: centerX - targetSize / 2,
-      y: centerY - (targetSize * 1.3) / 2,
-      size: targetSize
-    };
-  }
-
-  _createCardElements() {
-    if (!this.cardContainer) return;
-
-    this.cardContainer.innerHTML = "";
-
-    const targetEl = document.createElement("div");
-    targetEl.className = "card-wrapper target-card";
-    targetEl.style.left = this.targetCardPos.x + "px";
-    targetEl.style.top = this.targetCardPos.y + "px";
-    targetEl.style.width = this.targetCardPos.size + "px";
-    targetEl.style.height = this.targetCardPos.size * 1.3 + "px";
-    targetEl.style.touchAction = "manipulation";
-
-    const targetInner = document.createElement("div");
-    targetInner.className = "card-inner flipped";
-    targetInner.style.width = "100%";
-    targetInner.style.height = "100%";
-
-    const targetFace = document.createElement("div");
-    targetFace.className = "card-face";
-    const targetImgUrl = assets[this.targetCard.imageKey]?.url || "";
-    targetFace.innerHTML = targetImgUrl
-      ? `<img src="${targetImgUrl}" alt="" draggable="false">`
-      : `<div style="font-size:28px;color:#4deeea;">?</div>`;
-
-    const targetBack = document.createElement("div");
-    targetBack.className = "card-back";
-    targetBack.innerHTML = '<div class="card-back-pattern"></div>';
-
-    targetInner.appendChild(targetFace);
-    targetInner.appendChild(targetBack);
-    targetEl.appendChild(targetInner);
-
-    const targetLabel = document.createElement("div");
-    targetLabel.className = "target-label";
-    targetLabel.textContent = "TARGET";
-    targetEl.appendChild(targetLabel);
-
-    this.cardContainer.appendChild(targetEl);
-    this.targetCardElement = targetEl;
-    this.targetCardInner = targetInner;
-
-    this.cardElements = [];
-    for (let i = 0; i < 8; i++) {
-      const pos = this.cardPositions[i];
-      const wrapper = document.createElement("div");
-      wrapper.className = "card-wrapper";
-      wrapper.style.left = pos.x + "px";
-      wrapper.style.top = pos.y + "px";
-      wrapper.style.touchAction = "manipulation";
-      wrapper.style.userSelect = "none";
-
-      const minSize = 44;
-      const actualSize = Math.max(pos.size, minSize);
-      wrapper.style.width = actualSize + "px";
-      wrapper.style.height = actualSize * 1.3 + "px";
-      wrapper.dataset.index = i;
-
-      const inner = document.createElement("div");
-      inner.className = "card-inner";
-      inner.id = "card-" + i;
-      inner.style.width = "100%";
-      inner.style.height = "100%";
-
-      const face = document.createElement("div");
-      face.className = "card-face";
-      const imgUrl = assets[this.cards[i].imageKey]?.url || "";
-      face.innerHTML = imgUrl ? `<img src="${imgUrl}" alt="" draggable="false">` : `<div style="font-size:28px;color:#4deeea;">?</div>`;
-
-      const back = document.createElement("div");
-      back.className = "card-back";
-      back.innerHTML = '<div class="card-back-pattern"></div>';
-
-      inner.appendChild(face);
-      inner.appendChild(back);
-      wrapper.appendChild(inner);
-      this.cardContainer.appendChild(wrapper);
-      this.cardElements.push(wrapper);
-
-      wrapper.addEventListener("pointerdown", this._onCardPointerDown(i), { passive: false });
-    }
-  }
-
-  _clearCards() {
-    if (this.cardContainer) this.cardContainer.innerHTML = "";
-    this.cardElements = [];
-    this.targetCardElement = null;
-    this.targetCardInner = null;
-  }
-
-  _onCardTap(index) {
-    if (!this.roundActive) return;
-    if (this.peekPhase) return;
-    if (this.triedIndices.has(index)) return;
-    if (!this.cards[index]) return;
-
-    audioManager.playSFX("flip_sound");
-    this.triedIndices.add(index);
-
-    const cardInnerEl = document.getElementById("card-" + index);
-    if (!cardInnerEl) return;
-
-    cardInnerEl.classList.add("flipped");
-
-    if (index === this.matchIndex) {
-      this._handleCorrectMatch(index, cardInnerEl);
-    } else {
-      this._handleWrongMatch(index, cardInnerEl);
-    }
-  }
-
-  _handleCorrectMatch(index, cardInnerEl) {
-    this.roundActive = false;
-    audioManager.playSFX("match_sound");
-
-    cardInnerEl.querySelector(".card-face")?.classList.add("glow-correct");
-
-    const streakMultiplier = 1 + this.streak * (Number(config["streakMultiplier"]) || 0);
-    const tierMultiplier = 1 + (this.tier - 1) * 0.2;
-    const base = Number(config["baseMatchScore"] || 0);
-    const roundScore = Math.floor(base * streakMultiplier * tierMultiplier);
-
-    if (Number.isFinite(roundScore) && roundScore >= 0) {
-      this.score += roundScore;
-    }
-
-    this.streak++;
-    if (this.streak > this.bestStreak) this.bestStreak = this.streak;
-    this.roundWinsInTier++;
-
-    this.chancesLeft = config["chancesPerRound"];
-    this._updateUI();
-
-    const pos = this.cardPositions[index];
-    if (pos) {
-      this._spawnParticles(pos.x + pos.size / 2, pos.y + pos.size * 0.65, "#4deeea");
-    }
-
-    setTimeout(() => {
-      if (this.state !== "playing") return;
-      if (this.roundWinsInTier >= this.roundsNeededForTier) {
-        this._advanceTier();
-      } else {
-        this.startRound();
-      }
-    }, 1200);
-  }
-
-  _handleWrongMatch(index, cardInnerEl) {
-    this.chancesLeft--;
-    this._updateUI();
-
-    audioManager.playSFX("mismatch_sound");
-
-    cardInnerEl.classList.add("shake");
-
-    setTimeout(() => {
-      cardInnerEl.classList.remove("shake");
-      cardInnerEl.classList.remove("flipped");
-    }, 800);
-
-    if (this.chancesLeft <= 0) {
-      this.roundActive = false;
-      setTimeout(() => {
-        if (this.state !== "playing") return;
-        this.lives--;
-        this.streak = 0;
-        this._updateUI();
-
-        if (this.lives <= 0) {
-          this._gameOver();
-        } else {
-          this.startRound();
-        }
-      }, 1000);
-    }
-  }
-
-  _advanceTier() {
-    audioManager.playSFX("tier_up_sound");
-    this.tier++;
-    this.roundWinsInTier = 0;
-    this.lives = Math.min(this.lives + 1, config["maxLives"]);
-
-    const cx = this.width / 2;
-    const cy = this.height * 0.45;
-    const particleCount = Number(config["tierPassParticles"] || 40);
-
-    for (let i = 0; i < particleCount; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = Math.random() * 400 + 100;
-      this.particles.push({
-        x: cx,
-        y: cy,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 200,
-        life: 1.5,
-        color: Math.random() > 0.5 ? "#ffeb3b" : "#4deeea",
-        size: Math.random() * 8 + 2
-      });
-    }
-
-    this._showPopup(
-      "tier",
-      `Tier ${this.tier - 1} Passed!`,
-      `Great job! You've passed Tier ${this.tier - 1} and advanced to Tier ${this.tier}. More images appear and time is shorter.`,
-      "Continue",
-      () => {
-        this._hidePopup();
-        this.startRound();
-      }
-    );
-  }
-
-  _gameOver() {
-    this.state = "gameover";
-    audioManager.stopBGM();
-
-    const endlessMode = this.tier >= 4;
-    const title = endlessMode ? "Endless Run Ended" : "Game Over";
-    const text = `Final Score: ${this.score}\nBest Streak: ${this.bestStreak}\nTier Reached: ${this.tier}`;
-
-    this._showPopup("fail", title, text, "Play Again", () => {
-      this._hidePopup();
-      this.startGame();
-    });
-  }
-
-  useHint() {
-    if (this.hintsRemaining <= 0 || !this.roundActive || this.hintActive) return;
-
-    this.hintsRemaining--;
-    this.hintActive = true;
-    this.hintTimer = 1.5;
-
-    const matchInnerEl = document.getElementById("card-" + this.matchIndex);
-    matchInnerEl?.querySelector(".card-back")?.classList.add("hint-glow");
-
-    this._updateUI();
-
-    setTimeout(() => {
-      const el = document.getElementById("card-" + this.matchIndex);
-      el?.querySelector(".card-back")?.classList.remove("hint-glow");
-      this.hintActive = false;
-    }, 1500);
-  }
-
-  _showPopup(type, title, text, btnText, callback, btn2Text, btn2Callback) {
-    this.popupOpen = true;
-    if (!this.popupOverlay) return;
-
-    this.popupOverlay.classList.add("show");
-    if (this.popupTitle) this.popupTitle.className = "popup-title " + type;
-    if (this.popupTitle) this.popupTitle.textContent = title;
-    if (this.popupText) this.popupText.textContent = text;
-
-    if (this.popupBtn1) {
-      this.popupBtn1.textContent = btnText;
-      this.popupBtn1.onclick = callback;
-    }
-
-    if (this.popupBtn2) {
-      if (btn2Text) {
-        this.popupBtn2.style.display = "block";
-        this.popupBtn2.textContent = btn2Text;
-        this.popupBtn2.onclick = btn2Callback || (() => {});
-      } else {
-        this.popupBtn2.style.display = "none";
-      }
-    }
-  }
-
-  _hidePopup() {
-    this.popupOpen = false;
-    if (!this.popupOverlay) return;
-    this.popupOverlay.classList.remove("show");
-  }
-
-  _updateUI() {
-    if (this.scoreDisplay) this.scoreDisplay.textContent = `Score: ${this.score}`;
-    if (this.streakDisplay) {
-      const mult = 1 + this.streak * (Number(config["streakMultiplier"]) || 0);
-      this.streakDisplay.textContent = `Streak: ${this.streak} (x${mult.toFixed(1)})`;
-    }
-    if (this.tierDisplay) this.tierDisplay.textContent = `Tier ${this.tier}`;
-
-    if (this.chancesDisplay) {
-      this.chancesDisplay.textContent = `${this.chancesLeft} Chance${this.chancesLeft !== 1 ? "s" : ""}`;
-      this.chancesDisplay.style.color = this.chancesLeft === 1 ? "#ff4757" : "#ffeb3b";
-    }
-
-    if (this.livesDisplay) {
-      this.livesDisplay.innerHTML = "";
-      const maxLives = Math.max(0, Number(config["maxLives"] || 0));
-      for (let i = 0; i < maxLives; i++) {
-        const dot = document.createElement("div");
-        dot.className = "life-icon" + (i >= this.lives ? " lost" : "");
-        this.livesDisplay.appendChild(dot);
-      }
-    }
-
-    if (this.timerDisplay) {
-      if (config["infiniteTime"]) {
-        this.timerDisplay.textContent = "∞";
-        this.timerDisplay.className = "ui-timer";
-      } else {
-        const timerVal = Math.max(0, Math.ceil(this.gameTimer));
-        this.timerDisplay.textContent = timerVal + "s";
-        this.timerDisplay.className = "ui-timer" + (this.gameTimer <= 5 ? " warning" : "");
-      }
-    }
-
-    if (this.hintBtn) {
-      this.hintBtn.disabled = this.hintsRemaining <= 0;
-      this.hintBtn.textContent = this.hintsRemaining > 0 ? "?" : "✕";
-      this.hintBtn.style.touchAction = "manipulation";
-    }
-
-    if (this.homeBtn) {
-      this.homeBtn.style.display = "flex";
-      this.homeBtn.style.touchAction = "manipulation";
-    }
-  }
-
-  _handleTouchStart(e) {
-    if (!e.touches || e.touches.length !== 1) return;
-    if (e.cancelable) e.preventDefault();
-    audioManager.unlock();
-    this.touchStartX = e.touches[0].clientX;
-    this.touchStartY = e.touches[0].clientY;
-  }
-
-  _handleTouchMove(e) {
-    if (e.cancelable) e.preventDefault();
-  }
-
-  _handleTouchEnd(e) {
-    if (!e.changedTouches || e.changedTouches.length !== 1) return;
-    const dx = e.changedTouches[0].clientX - this.touchStartX;
-    const dy = e.changedTouches[0].clientY - this.touchStartY;
-
-    if (Math.abs(dx) > this.swipeThreshold && Math.abs(dx) > Math.abs(dy)) {
-      this.targetZoom = Math.max(0.9, Math.min(1.2, this.targetZoom + (dx > 0 ? 0.1 : -0.1)));
-    }
-  }
-
-  _handleTap(x, y) {
-    void x;
-    void y;
-  }
-
-  _spawnParticles(x, y, color) {
-    for (let i = 0; i < 20; i++) {
-      this.particles.push({
-        x,
-        y,
-        vx: (Math.random() - 0.5) * 300,
-        vy: (Math.random() - 0.5) * 300 - 100,
-        life: 1,
-        color,
-        size: Math.random() * 6 + 2
-      });
-    }
-    if (this.particles.length > 600) this.particles.length = 600;
-  }
-
-  _update(dt) {
-    if (this.state !== "playing") return;
-    if (!Number.isFinite(dt) || dt <= 0) return;
-
-    dt = Math.min(dt, 0.05);
-
-    this.bgGradientOffset += dt * 10;
-
-    if (!this.popupOpen && !config["infiniteTime"] && this.gameTimer > 0) {
-      this.gameTimer -= dt;
-      if (this.gameTimer <= 0) {
-        this.gameTimer = 0;
-        this._gameOver();
-      }
-      this._updateUI();
-    }
-
-    this.currentZoom += (this.targetZoom - this.currentZoom) * 5 * dt;
-
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vy += 400 * dt;
-      p.life -= dt * 1.5;
-      if (p.life <= 0) this.particles.splice(i, 1);
-    }
-
-    if (this.targetCardElement) {
-      this.targetCardElement.style.transform = `scale(${this.currentZoom})`;
-    }
-  }
-
-  _draw() {
-    if (!this.ctx) return;
-
-    const ctx = this.ctx;
-    const w = this.width;
-    const h = this.height;
-
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    const t = (Math.sin(this.bgGradientOffset * 0.0005) + 1) / 2;
-    grad.addColorStop(0, `hsl(${220 + t * 20}, 35%, ${8 + t * 4}%)`);
-    grad.addColorStop(1, `hsl(${240 + t * 20}, 30%, ${12 + t * 4}%)`);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.strokeStyle = "rgba(255,255,255,0.02)";
-    ctx.lineWidth = 1;
-    const spacing = 60;
-
-    for (let x = 0; x < w; x += spacing) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
-    }
-    for (let y = 0; y < h; y += spacing) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
-    }
-
-    const centerX = w / 2;
-    const centerY = h * 0.52;
-    const radius = Math.min(w, h) * (Number(config["cardSpacingFactor"]) || 0.34);
-
-    ctx.strokeStyle = "rgba(77, 238, 234, 0.08)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    if (this.targetCardPos) {
-      const tSize = this.targetCardPos.size;
-      const tX = this.targetCardPos.x + tSize / 2;
-      const tY = this.targetCardPos.y + (tSize * 1.3) / 2;
-      const glowRadius = tSize * 1.3 * 0.7;
-      const glow = ctx.createRadialGradient(tX, tY, glowRadius * 0.2, tX, tY, glowRadius);
-      glow.addColorStop(0, "rgba(77, 238, 234, 0.10)");
-      glow.addColorStop(1, "rgba(77, 238, 234, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(tX, tY, glowRadius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    for (const p of this.particles) {
-      ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  _gameLoop(timestamp) {
-    const dtRaw = (timestamp - this.lastTime) / 1000;
-    const dt = Math.min(dtRaw, 0.05);
-    this.lastTime = timestamp;
-
-    if (!document.hidden) {
-      if (this.state === "playing") {
-        this._update(dt);
-      }
-      this._draw();
-    }
-
-    if (this.state !== "gameover" && this.state !== "loading") {
-      this.animFrame = requestAnimationFrame(this._gameLoop);
-    } else {
-      this.animFrame = null;
-    }
-  }
+const cfg={
+maxLives:3,
+chancesPerRound:3,
+roundsPerTier:3,
+hintsPerRun:3,
+peekDurationQuick:1.5,
+peekDurationShuffle:2.2,
+shuffleDuration:2.8,
+gameDuration:120,
+streakMultiplier:.1,
+baseMatchScore:100,
+themePoolBaseSize:4,
+themePoolPerTier:2
+};
+
+const state={
+mode:'classic',
+theme:'animals',
+score:0,
+streak:0,
+best:0,
+lives:3,
+tier:1,
+wins:0,
+chances:3,
+hints:3,
+timer:120,
+round:[],
+target:'',
+match:-1,
+active:false,
+phase:false,
+tried:new Set(),
+timerId:null
+};
+
+let audioCtx=null;
+
+function sound(freq=500,dur=.08,type='sine'){
+try{
+audioCtx??=new(window.AudioContext||window.webkitAudioContext)();
+if(audioCtx.state==='suspended')audioCtx.resume();
+
+const o=audioCtx.createOscillator();
+const g=audioCtx.createGain();
+
+o.type=type;
+o.frequency.value=freq;
+g.gain.setValueAtTime(.08,audioCtx.currentTime);
+g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);
+
+o.connect(g);
+g.connect(audioCtx.destination);
+o.start();
+o.stop(audioCtx.currentTime+dur);
+}catch(e){}
 }
 
-window.addEventListener("DOMContentLoaded", () => {
-  new Game();
+function show(id){
+['startScreen','modeScreen','themeScreen','popup']
+.forEach(x=>$(x).classList.toggle('hidden',x!==id));
+}
+
+function makeThemeList(){
+const box=$('themeChoices');
+box.innerHTML='';
+
+Object.entries(THEMES).forEach(([key,t])=>{
+const b=document.createElement('button');
+b.className='choice';
+
+b.innerHTML=`
+<span class="icon">${t.icon}</span>
+<span><strong>${t.name}</strong></span>
+`;
+
+b.onclick=()=>{
+state.theme=key;
+show(null);
+startGame();
+};
+
+box.appendChild(b);
 });
+}
+
+function updateUI(){
+$('score').textContent='Score: '+state.score;
+
+$('streak').textContent=
+`Streak: ${state.streak} (x${(1+state.streak*cfg.streakMultiplier).toFixed(1)})`;
+
+$('tier').textContent='Tier '+state.tier;
+
+$('chances').textContent=
+`${state.chances} Chances`;
+
+$('lives').innerHTML=
+Array.from({length:cfg.maxLives},(_,i)=>
+`<span class="life ${i>=state.lives?'lost':''}"></span>`
+).join('');
+
+$('timer').textContent=
+state.timer===Infinity?'∞':Math.ceil(state.timer)+'s';
+
+$('hint').disabled=state.hints<=0||!state.active;
+$('hint').textContent=state.hints>0?'?':'×';
+}
+
+function layout(){
+const app=$('app').getBoundingClientRect();
+const cx=app.width/2;
+const cy=app.height*.49;
+const r=Math.min(app.width,app.height)*.285;
+
+return Array.from({length:8},(_,i)=>{
+const a=i*Math.PI/4-Math.PI/2;
+return{
+x:cx+Math.cos(a)*r-34,
+y:cy+Math.sin(a)*r-44
+};
+});
+}
+
+function createRound(){
+state.active=false;
+state.phase=false;
+state.tried.clear();
+state.chances=cfg.chancesPerRound;
+
+const pool=THEMES[state.theme].items.slice(
+0,
+Math.min(10,cfg.themePoolBaseSize+(state.tier-1)*cfg.themePoolPerTier)
+);
+
+state.target=pool[Math.floor(Math.random()*pool.length)];
+
+state.round=Array.from({length:8},()=>
+pool[Math.floor(Math.random()*pool.length)]
+);
+
+state.match=Math.floor(Math.random()*8);
+state.round[state.match]=state.target;
+
+renderCards();
+
+if(state.mode==='classic'){
+flipAll(true);
+state.active=true;
+}else if(state.mode==='peek'){
+peek(false);
+}else{
+peek(true);
+}
+
+updateUI();
+}
+
+function renderCards(){
+const box=$('cards');
+box.innerHTML='';
+
+const pos=layout();
+
+state.round.forEach((emoji,i)=>{
+const w=document.createElement('div');
+
+w.className='card-wrap';
+w.dataset.i=i;
+w.style.left=pos[i].x+'px';
+w.style.top=pos[i].y+'px';
+
+w.innerHTML=`
+<div class="card-inner" id="card${i}">
+<div class="card-face">
+<span class="emoji">${emoji}</span>
+</div>
+<div class="card-back"></div>
+</div>
+`;
+
+w.addEventListener('click',()=>pick(i));
+box.appendChild(w);
+});
+
+$('targetEmoji').textContent=state.target;
+$('targetInner').classList.add('flipped');
+}
+
+function flipAll(on){
+for(let i=0;i<8;i++){
+$('card'+i)?.classList.toggle('flipped',on);
+}
+}
+
+function peek(shuffle){
+state.phase=true;
+state.active=false;
+
+flipAll(true);
+
+if(!shuffle){
+$('targetInner').classList.remove('flipped');
+}
+
+const delay=(shuffle?
+cfg.peekDurationShuffle:
+cfg.peekDurationQuick)*1000;
+
+setTimeout(async()=>{
+if(!state.round.length)return;
+
+if(shuffle){
+await shuffleCards();
+}
+
+flipAll(false);
+$('targetInner').classList.add('flipped');
+
+state.phase=false;
+state.active=true;
+updateUI();
+
+},delay);
+}
+
+function shuffleCards(){
+return new Promise(resolve=>{
+
+const box=$('cards');
+const els=[...box.children];
+const positions=layout();
+
+let order=[...Array(8).keys()];
+
+for(let i=order.length-1;i>0;i--){
+const j=Math.floor(Math.random()*(i+1));
+[order[i],order[j]]=[order[j],order[i]];
+}
+
+const newRound=order.map(i=>state.round[i]);
+
+const duration=cfg.shuffleDuration*1000;
+
+els.forEach((el,i)=>{
+el.style.transition=
+`left ${duration}ms cubic-bezier(.2,.7,.2,1),
+top ${duration}ms cubic-bezier(.2,.7,.2,1)`;
+
+el.style.left=positions[order.indexOf(i)].x+'px';
+el.style.top=positions[order.indexOf(i)].y+'px';
+});
+
+state.round=newRound;
+state.match=state.round.indexOf(state.target);
+
+setTimeout(()=>{
+els.forEach((el,i)=>{
+el.style.transition='';
+el.style.left=positions[i].x+'px';
+el.style.top=positions[i].y+'px';
+
+el.querySelector('.card-face .emoji').textContent=
+state.round[i];
+});
+
+[...box.children].forEach((el,i)=>{
+el.dataset.i=i;
+el.onclick=null;
+el.replaceWith(el.cloneNode(true));
+});
+
+[...box.children].forEach((el,i)=>{
+el.dataset.i=i;
+el.addEventListener('click',()=>pick(i));
+});
+
+resolve();
+
+},duration+60);
+
+});
+}
+
+function pick(i){
+if(!state.active||state.phase||state.tried.has(i))return;
+
+state.tried.add(i);
+
+const inner=$('card'+i);
+const wrap=inner?.parentElement;
+
+if(!inner)return;
+
+inner.classList.add('flipped');
+sound(570,.07);
+
+if(i===state.match){
+
+state.active=false;
+wrap.classList.add('correct');
+
+sound(780,.24);
+
+const pts=Math.floor(
+cfg.baseMatchScore*
+(1+state.streak*cfg.streakMultiplier)*
+(1+(state.tier-1)*.2)
+);
+
+state.score+=pts;
+state.streak++;
+state.best=Math.max(state.best,state.streak);
+state.wins++;
+
+updateUI();
+
+setTimeout(()=>{
+if(state.wins>=cfg.roundsPerTier){
+
+state.tier++;
+state.wins=0;
+state.lives=Math.min(cfg.maxLives,state.lives+1);
+
+popup(
+`Tier ${state.tier-1} Passed!`,
+`Great job! You've advanced to Tier ${state.tier}.`,
+()=>createRound()
+);
+
+}else{
+createRound();
+}
+},950);
+
+}else{
+
+state.chances--;
+wrap.classList.add('wrong');
+
+sound(180,.2,'sawtooth');
+updateUI();
+
+setTimeout(()=>{
+inner.classList.remove('flipped');
+wrap.classList.remove('wrong');
+},650);
+
+if(state.chances<=0){
+
+state.active=false;
+
+setTimeout(()=>{
+state.lives--;
+state.streak=0;
+updateUI();
+
+if(state.lives<=0){
+gameOver();
+}else{
+createRound();
+}
+},850);
+}
+}
+}
+
+function popup(title,copy,action){
+$('popupTitle').textContent=title;
+$('popupText').textContent=copy;
+
+$('popupButton').onclick=()=>{
+show(null);
+action();
+};
+
+show('popup');
+}
+
+function gameOver(){
+state.active=false;
+
+popup(
+'Game Over',
+`Final Score: ${state.score}
+Best Streak: ${state.best}
+Tier Reached: ${state.tier}`,
+()=>startGame()
+);
+
+$('popupButton').textContent='Play Again';
+}
+
+function startGame(){
+clearInterval(state.timerId);
+
+state.score=0;
+state.streak=0;
+state.best=0;
+state.lives=cfg.maxLives;
+state.tier=1;
+state.wins=0;
+state.hints=cfg.hintsPerRun;
+state.timer=cfg.gameDuration;
+
+updateUI();
+show(null);
+createRound();
+
+state.timerId=setInterval(()=>{
+if(state.timer!==Infinity&&state.active){
+
+state.timer--;
+updateUI();
+
+if(state.timer<=0){
+clearInterval(state.timerId);
+gameOver();
+}
+}
+},1000);
+}
+
+$('play').onclick=()=>{
+sound();
+show('modeScreen');
+};
+
+$('modeScreen').querySelectorAll('[data-mode]').forEach(b=>{
+b.onclick=()=>{
+state.mode=b.dataset.mode;
+makeThemeList();
+show('themeScreen');
+};
+});
+
+$('hint').onclick=()=>{
+if(state.hints<=0||!state.active)return;
+
+state.hints--;
+
+const w=document.querySelector(
+`[data-i="${state.match}"]`
+);
+
+w?.classList.add('hint');
+
+setTimeout(()=>{
+w?.classList.remove('hint');
+},1300);
+
+updateUI();
+sound(850,.12);
+};
+
+window.addEventListener('resize',()=>{
+if(state.round.length){
+const pos=layout();
+
+[...$('cards').children].forEach((el,i)=>{
+el.style.left=pos[i].x+'px';
+el.style.top=pos[i].y+'px';
+});
+}
+});
+
+document.addEventListener('visibilitychange',()=>{
+if(document.hidden&&audioCtx?.state==='running'){
+audioCtx.suspend();
+}else if(audioCtx?.state==='suspended'){
+audioCtx.resume();
+}
+});
+
+updateUI();
+
+})();
+</script>
+
+</body>
+</html>
